@@ -50,7 +50,6 @@ def build_pyinstaller():
         '--collect-all', 'clr_loader',
         '--collect-all', 'fmsave',
         '--collect-all', 'ortools',
-        '--collect-all', 'rapidocr',
         '--collect-all', 'onnxruntime',
         '--collect-all', 'cv2',
         str(ROOT / 'app_desktop.py')
@@ -92,7 +91,7 @@ def build_native():
     return output
 
 
-def generate_wix_source(dist_dir: Path, out_wxs: Path, icon_path: Path, license_path: Path, version='1.7.0'):
+def generate_wix_source(dist_dir: Path, out_wxs: Path, icon_path: Path, license_path: Path, version='1.7.1'):
     print("=== PASO 2: Generando archivo fuente de WiX (.wxs) ===")
     dist_dir = dist_dir.resolve()
     
@@ -251,7 +250,7 @@ def main():
     parser = argparse.ArgumentParser(description="FM Hub: compilación e instalador único")
     parser.add_argument('--skip-pyinstaller', action='store_true', help="Omitir el paso de PyInstaller si dist/Touchline ya existe")
     parser.add_argument('--skip-native', action='store_true', help='Usar la ventana nativa ya publicada.')
-    parser.add_argument('--version', default='1.7.0', help='Versión MSI (mayor.menor.revisión)')
+    parser.add_argument('--version', default='1.7.1', help='Versión MSI (mayor.menor.revisión)')
     args = parser.parse_args()
     if len(args.version.split('.')) != 3 or not all(p.isdigit() and 0 <= int(p) <= 65535 for p in args.version.split('.')):
         parser.error('La versión debe tener tres números entre 0 y 65535.')

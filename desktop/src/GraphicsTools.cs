@@ -49,24 +49,40 @@ public partial class MainWindow {
  }
 
  private void Portrait_Click(object sender,RoutedEventArgs e) {
-  var body=new StackPanel{Margin=new Thickness(20)};var photo=new TextBox{IsReadOnly=true};var screenshot=new TextBox{IsReadOnly=true};var uid=new TextBox();var note=CopyText("Elegí una foto, prepará la vista previa y confirmá el ID antes de guardar. Todo se procesa en tu PC.");
+  var body=new StackPanel{Margin=new Thickness(20)};var photo=new TextBox{IsReadOnly=true};var uid=new TextBox();var note=CopyText("Elegí una foto, prepará la vista previa y confirmá el ID antes de guardar. Todo se procesa en tu PC.");
   var preview=new Image{Height=280,Stretch=Stretch.Uniform};var detect=new CheckBox{Content="Detectar un único rostro automáticamente",IsChecked=true};var remove=new CheckBox{Content="Quitar fondo con el modelo local",IsChecked=false};
   var x=new Slider{Minimum=0,Maximum=1,Value=.5};var y=new Slider{Minimum=0,Maximum=1,Value=.5};var zoom=new Slider{Minimum=1,Maximum=3,Value=1};
-  var choose=new Button{Content="Elegir foto…"};var chooseId=new Button{Content="Leer IDs de una captura…"};var candidates=new ComboBox{MinWidth=150};var prepare=new Button{Content="Preparar vista previa"};var save=new Button{Content="Guardar retrato en un pack nuevo…",IsEnabled=false};
-  AutomationProperties.SetName(photo,"Foto original");AutomationProperties.SetName(screenshot,"Captura de ID");AutomationProperties.SetName(uid,"ID confirmado en Football Manager");AutomationProperties.SetName(x,"Encuadre horizontal");AutomationProperties.SetName(y,"Encuadre vertical");AutomationProperties.SetName(zoom,"Acercamiento");AutomationProperties.SetName(candidates,"Sugerencias de ID por OCR");AutomationProperties.SetName(preview,"Vista previa del retrato");
+  var choose=new Button{Content="Elegir foto…"};var prepare=new Button{Content="Preparar vista previa"};var save=new Button{Content="Guardar retrato PNG…",IsEnabled=false};
+  AutomationProperties.SetName(photo,"Foto original");AutomationProperties.SetName(uid,"ID confirmado en Football Manager");AutomationProperties.SetName(x,"Encuadre horizontal");AutomationProperties.SetName(y,"Encuadre vertical");AutomationProperties.SetName(zoom,"Acercamiento");AutomationProperties.SetName(preview,"Vista previa del retrato");
   AutomationProperties.SetAutomationId(photo,"PortraitPhoto");AutomationProperties.SetAutomationId(uid,"PortraitUid");AutomationProperties.SetAutomationId(preview,"PortraitPreview");
   var title=CopyText("Preparar retrato");title.FontSize=(double)FindResource("FontHeading");title.FontWeight=FontWeights.SemiBold;body.Children.Add(title);body.Children.Add(note);body.Children.Add(choose);body.Children.Add(photo);body.Children.Add(detect);body.Children.Add(remove);
   foreach(var (label,slider) in new[]{("Encuadre horizontal",x),("Encuadre vertical",y),("Acercamiento",zoom)}){body.Children.Add(CopyText(label));body.Children.Add(slider);}
-  body.Children.Add(prepare);body.Children.Add(preview);body.Children.Add(chooseId);body.Children.Add(screenshot);body.Children.Add(candidates);body.Children.Add(CopyText("ID confirmado en Football Manager"));body.Children.Add(uid);body.Children.Add(save);
+  body.Children.Add(prepare);body.Children.Add(preview);body.Children.Add(CopyText("ID confirmado en Football Manager (se guarda como face_ID.png)"));body.Children.Add(uid);body.Children.Add(save);
   var window=ToolWindow("Preparar retrato",body);var work=Path.Combine(Path.GetTempPath(),"FMHub","portraits",Guid.NewGuid().ToString("N"));Directory.CreateDirectory(work);string? prepared=null;Process? worker=null;bool busy=false;
   void Invalidate(){prepared=null;save.IsEnabled=false;}
-  void Busy(bool value){busy=value;choose.IsEnabled=chooseId.IsEnabled=prepare.IsEnabled=detect.IsEnabled=remove.IsEnabled=x.IsEnabled=y.IsEnabled=zoom.IsEnabled=!value;save.IsEnabled=!value&&prepared is not null;}
-  choose.Click+=(_,_)=>{var picker=new OpenFileDialog{Filter="Imágenes|*.png;*.jpg;*.jpeg;*.webp"};if(picker.ShowDialog(window)==true){photo.Text=picker.FileName;Invalidate();}};
+  void Busy(bool value){busy=value;choose.IsEnabled=prepare.IsEnabled=detect.IsEnabled=remove.IsEnabled=x.IsEnabled=y.IsEnabled=zoom.IsEnabled=!value;save.IsEnabled=!value&&prepared is not null;}
+  choose.Click+=async(_,_)=>{
+   if(busy)return;var picker=new OpenFileDialog{Filter="Imágenes|*.png;*.jpg;*.jpeg;*.webp"};if(picker.ShowDialog(window)!=true)return;
+   Invalidate();photo.Text=picker.FileName;
+   // WEBP photos are converted to PNG beside the original, removing the WEBP once saved.
+   if(!string.Equals(Path.GetExtension(picker.FileName),".webp",StringComparison.OrdinalIgnoreCase))return;
+   Busy(true);note.Text="Convirtiendo WEBP a PNG…";
+   try{var r=await RunGraphicsJobAsync(work,new{action="convert",photo=picker.FileName},60,p=>worker=p);photo.Text=r.GetProperty("png").GetString();note.Text=r.GetProperty("message").GetString();}
+   catch(Exception ex){photo.Text="";note.Text="No se pudo convertir la foto WEBP: "+ex.Message;}
+   finally{Busy(false);}
+  };
   detect.Click+=(_,_)=>Invalidate();remove.Click+=(_,_)=>Invalidate();x.ValueChanged+=(_,_)=>Invalidate();y.ValueChanged+=(_,_)=>Invalidate();zoom.ValueChanged+=(_,_)=>Invalidate();
   prepare.Click+=async(_,_)=>{if(busy)return;Invalidate();Busy(true);note.Text="Preparando retrato…";try{var r=await RunGraphicsJobAsync(work,new{action="preview",photo=photo.Text,detect=detect.IsChecked==true,remove_background=remove.IsChecked==true,x=x.Value,y=y.Value,zoom=zoom.Value},90,p=>worker=p);prepared=r.GetProperty("preview").GetString();preview.Source=ToolImage(prepared!);note.Text=r.GetProperty("message").GetString();}catch(Exception ex){note.Text=ex.Message;}finally{Busy(false);}};
-  chooseId.Click+=async(_,_)=>{var picker=new OpenFileDialog{Filter="Captura de ID|*.png;*.jpg;*.jpeg"};if(picker.ShowDialog(window)!=true)return;screenshot.Text=picker.FileName;Busy(true);try{var r=await RunGraphicsJobAsync(work,new{action="ocr",screenshot=screenshot.Text},90,p=>worker=p);candidates.ItemsSource=r.GetProperty("ids").EnumerateArray().Select(a=>a.GetProperty("id").GetString()).ToList();note.Text="Elegí una sugerencia y confirmá el ID en FM. OCR no identifica personas.";}catch(Exception ex){note.Text=ex.Message;}finally{Busy(false);}};
-  candidates.SelectionChanged+=(_,_)=>{if(candidates.SelectedItem is string value)uid.Text=value;};
-  save.Click+=async(_,_)=>{if(prepared is null||uid.Text.Length>12||!MappingEngine.IsValidId(uid.Text)){note.Text="Confirmá un ID numérico positivo antes de guardar.";return;}var picker=new OpenFolderDialog{Title="Elegí la carpeta que contendrá el nuevo pack"};if(picker.ShowDialog(window)!=true)return;Busy(true);try{var output=Path.Combine(picker.FolderName,"FMHub-retrato-"+uid.Text+"-"+Guid.NewGuid().ToString("N")[..8]);var row=new GraphicRow{FullPath=prepared,RelativePath=uid.Text+".png",ResourceId=uid.Text,Preset=Presets.ByKey("face")};await Task.Run(()=>PackMerge.Export(new([row],[],0,[]),output));note.Text="Retrato y config.xml guardados en "+output;}catch(Exception ex){note.Text=ex.Message;}finally{Busy(false);}};
+  save.Click+=async(_,_)=>{
+   var trimmedId=uid.Text.Trim();
+   if(prepared is null||trimmedId.Length>12||!MappingEngine.IsValidId(trimmedId)){note.Text="Confirmá un ID numérico positivo antes de guardar.";return;}
+   var picker=new SaveFileDialog{Title="Guardar retrato PNG",Filter="Imagen PNG|*.png",DefaultExt=".png",FileName=PackMerge.PortraitFileName(trimmedId),OverwritePrompt=true};
+   if(picker.ShowDialog(window)!=true)return;
+   Busy(true);
+   try{await Task.Run(()=>PackMerge.ExportSinglePortrait(prepared,picker.FileName));note.Text="Retrato guardado en "+picker.FileName;}
+   catch(Exception ex){note.Text=ex.Message;}
+   finally{Busy(false);}
+  };
   window.Closing+=(_,_)=>{if(worker is not null&&!worker.HasExited)worker.Kill(true);};window.Show();
  }
 
@@ -141,8 +157,8 @@ public partial class MainWindow {
    Busy(true);
    try {
     var output=Path.Combine(picker.FolderName,"FMHub-retratos-"+Guid.NewGuid().ToString("N")[..8]);
-    var rows=selected.Select(i=>new GraphicRow{FullPath=i.PreviewPath,RelativePath=i.ResourceId+".png",ResourceId=i.ResourceId,Preset=Presets.ByKey("face")}).ToList();
-    await Task.Run(()=>PackMerge.Export(new(rows,[],0,[]),output));
+    var rows=selected.Select(i=>new GraphicRow{FullPath=i.PreviewPath,RelativePath=PackMerge.PortraitFileName(i.ResourceId),ResourceId=i.ResourceId,Preset=Presets.ByKey("face")}).ToList();
+    await Task.Run(()=>PackMerge.Export(new(rows,[],0,[]),output,fileName:r=>PackMerge.PortraitFileName(r.ResourceId)));
     note.Text=$"Pack con {rows.Count} retratos y config.xml guardado en "+output;
    }catch(Exception ex){note.Text=ex.Message;}finally{Busy(false);}
   };

@@ -38,18 +38,35 @@ public static class PackMerge {
   foreach(var row in plan.Unique.Concat(conflicts.SelectMany(c=>new[]{c.First,c.Second}))){var info=new FileInfo(row.FullPath);plan.Files[row.FullPath]=(info.Length,info.LastWriteTimeUtc.Ticks);}
   return plan;
  }
- public static void Export(MergePlan plan,string output,CancellationToken token=default) {
+ /// <summary>File name used for exported portraits, e.g. face_2000468148.png.</summary>
+ public static string PortraitFileName(string id)=>"face_"+id+".png";
+ /// <summary>Saves a single prepared portrait PNG directly to destinationPath without creating a pack folder or config.xml.</summary>
+ public static void ExportSinglePortrait(string sourcePath,string destinationPath) {
+  destinationPath=Path.GetFullPath(destinationPath);
+  var dir=Path.GetDirectoryName(destinationPath);
+  if(string.IsNullOrEmpty(dir)||!Directory.Exists(dir))throw new IOException("La carpeta de destino no existe.");
+  var temp=Path.Combine(dir,".fmhub-portrait-"+Guid.NewGuid().ToString("N")+".tmp");
+  try {
+   File.Copy(sourcePath,temp,false);
+   File.Move(temp,destinationPath,true);
+  } catch {
+   try{if(File.Exists(temp))File.Delete(temp);}catch{}
+   throw;
+  }
+ }
+ public static void Export(MergePlan plan,string output,CancellationToken token=default,Func<GraphicRow,string>? fileName=null) {
   output=Path.GetFullPath(output);if(Directory.Exists(output)||File.Exists(output))throw new IOException("Elegí el nombre de una carpeta nueva, que todavía no exista.");
   foreach(var (path,stamp) in plan.Configs)if(ConfigStamp.Capture(path,token)!=stamp)throw new IOException("Un config.xml de origen cambió. Compará los packs de nuevo.");
   void CheckFile(string path){if(plan.Files.TryGetValue(path,out var stamp)){var info=new FileInfo(path);if(!info.Exists||info.Length!=stamp.Length||info.LastWriteTimeUtc.Ticks!=stamp.Ticks)throw new IOException("Una imagen de origen cambió. Compará los packs de nuevo.");}}
   var selected=plan.Unique.Concat(plan.Conflicts.Select(c=>c.UseSecond?c.Second:c.First)).ToList();
   if(selected.Count==0)throw new IOException("No hay asociaciones válidas para exportar.");
   if(selected.Any(r=>!MappingEngine.IsValidId(r.ResourceId)))throw new IOException("Hay IDs inválidos.");
+  if(fileName is not null){var names=selected.Select(fileName).ToList();if(names.Any(n=>string.IsNullOrWhiteSpace(n)||n!=Path.GetFileName(n))||names.Distinct(StringComparer.OrdinalIgnoreCase).Count()!=names.Count)throw new IOException("Los nombres de archivo del pack no son válidos o se repiten.");}
   // A separate new directory prevents partial exports or replacement of either input pack.
   var stage=output+".fmhub-"+Guid.NewGuid().ToString("N");Directory.CreateDirectory(stage);
   try {
    var rows=new List<GraphicRow>();int index=0;
-   foreach(var row in selected){token.ThrowIfCancellationRequested();var name=(++index).ToString("D7")+Path.GetExtension(row.FullPath);var target=Path.Combine(stage,name);CheckFile(row.FullPath);File.Copy(row.FullPath,target,false);CheckFile(row.FullPath);rows.Add(new(){FullPath=target,RelativePath=name,ResourceId=row.ResourceId,Preset=row.Preset});}
+   foreach(var row in selected){token.ThrowIfCancellationRequested();var name=fileName?.Invoke(row)??(++index).ToString("D7")+Path.GetExtension(row.FullPath);var target=Path.Combine(stage,name);CheckFile(row.FullPath);File.Copy(row.FullPath,target,false);CheckFile(row.FullPath);rows.Add(new(){FullPath=target,RelativePath=name,ResourceId=row.ResourceId,Preset=row.Preset});}
    StreamingConfig.Save(stage,rows.Select(MappingRecord.FromRow).ToArray(),false,ConfigStamp.Missing,token);
    token.ThrowIfCancellationRequested();Directory.Move(stage,output);
   } catch { // Keep partial artifacts inspectable, never delete a directory recursively.

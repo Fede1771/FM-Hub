@@ -18,29 +18,53 @@ def load_image(path):
         return ImageOps.exif_transpose(original).convert('RGBA')
 
 
-def read_ids(path):
-    import onnxruntime as ort
-    ort.disable_telemetry_events()
-    from rapidocr import RapidOCR
-    image = load_image(path).convert('RGB')
-    image.thumbnail((2400, 2400))
-    engine = RapidOCR(params={
-        'Det.model_path': str(MODELS / 'ocr/PP-OCRv6_det_small.onnx'),
-        'Cls.model_path': str(MODELS / 'ocr/ch_ppocr_mobile_v2.0_cls_mobile.onnx'),
-        'Rec.model_path': str(MODELS / 'ocr/PP-OCRv6_rec_small.onnx'),
-        'Global.log_level': 'error',
-        'EngineConfig.onnxruntime.intra_op_num_threads': 2,
-        'EngineConfig.onnxruntime.inter_op_num_threads': 1,
-    })
-    result = engine(np.array(image)[:, :, ::-1])
-    texts = result.txts or []
-    scores = result.scores if result.scores is not None else []
-    candidates = []
-    for text, score in zip(texts, scores):
-        for uid in re.findall(r'(?<!\d)[1-9]\d{3,11}(?!\d)', text):
-            if uid not in [x['id'] for x in candidates]:
-                candidates.append({'id': uid, 'confidence': round(float(score), 3), 'text': text[:160]})
-    return {'ids': candidates, 'message': 'Son sugerencias OCR. Confirmá el ID en FM antes de guardar.'}
+def convert_to_png(job, directory):
+    """Convert a WEBP photo to PNG beside the original (without overwriting) and delete the WEBP.
+
+    Falls back to the job directory when the original folder is not writable, keeping the WEBP.
+    """
+    source = Path(job['photo'])
+    if source.suffix.lower() != '.webp':
+        raise ValueError('Solo se convierten fotos WEBP.')
+    image = load_image(source)
+    for folder in (source.parent, Path(directory)):
+        for n in range(1, 100):
+            target = folder / (f'{source.stem}.png' if n == 1 else f'{source.stem} ({n}).png')
+            try:
+                handle = open(target, 'xb')
+            except FileExistsError:
+                continue
+            except OSError:
+                break
+            try:
+                with handle:
+                    image.save(handle, 'PNG')
+            except Exception:
+                target.unlink(missing_ok=True)
+                raise
+            if not target.is_file() or target.stat().st_size <= 0:
+                target.unlink(missing_ok=True)
+                raise ValueError('No se pudo verificar la imagen PNG generada.')
+            if folder == source.parent:
+                try:
+                    source.unlink()
+                    return {
+                        'png': str(target),
+                        'deleted_source': True,
+                        'message': f'La foto WEBP se convirtió a PNG ({target.name}) y se eliminó el archivo WEBP.',
+                    }
+                except OSError:
+                    return {
+                        'png': str(target),
+                        'deleted_source': False,
+                        'message': f'La foto WEBP se convirtió a PNG ({target.name}), pero no se pudo eliminar el archivo WEBP original.',
+                    }
+            return {
+                'png': str(target),
+                'deleted_source': False,
+                'message': f'La foto WEBP se convirtió a PNG en una carpeta temporal ({target.name}); el WEBP original se conservó porque su carpeta no permite escritura.',
+            }
+    raise ValueError('No se pudo guardar la copia PNG de la foto.')
 
 
 def _create_matting_session():
@@ -196,8 +220,8 @@ def main(path):
     try:
         job = json.loads(path.read_text(encoding='utf-8-sig'))
         action = job.get('action')
-        if action == 'ocr':
-            value = read_ids(job['screenshot'])
+        if action == 'convert':
+            value = convert_to_png(job, path.parent)
         elif action == 'batch':
             value = prepare_batch(job, path.parent)
         else:

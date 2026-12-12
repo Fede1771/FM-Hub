@@ -13,8 +13,8 @@ La selección conjunta usa el optimizador de FMHub y es una heurística orientat
 fm-open-scout inspiró la búsqueda por perfil; FMHub implementa distancia RMS sobre
 atributos visibles, sin reutilizar su parser ni sus puntuaciones CA/PA.
 FM-Face-Processor inspiró el flujo de retratos; FMHub implementa su propio worker
-sin servicios de imágenes externos. Usa YuNet (OpenCV Zoo), U2NetP (U-2-Net/rembg)
-y los modelos PP-OCR incluidos por RapidOCR. Los hashes están en
+sin servicios de imágenes externos. Usa YuNet (OpenCV Zoo) y U2NetP (U-2-Net/rembg).
+Los hashes están en
 fm_app/data/models/manifest.json. Se incluyen las licencias de esos proyectos.
 
 FM Graphics Manager se usó como referencia funcional para combinar packs.

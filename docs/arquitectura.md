@@ -93,7 +93,9 @@ conjunto prioriza cubrir funciones y luego el índice, sin repetir personas.
 `GraphicsTools.cs` extiende Herramientas con ventanas del tema nativo. Retratos
 ejecuta `--graphics-job` en un proceso acotado; no inicia el servidor HTTP.
 `portraits.py` carga modelos locales solamente cuando se solicita esa función.
-El ID OCR es una sugerencia y el guardado requiere un ID confirmado.
+El guardado individual requiere un ID confirmado y exporta únicamente `face_ID.png`
+(sin carpeta ni `config.xml`), mientras que el modo por lote exporta una carpeta nueva con los `face_ID.png` y `config.xml`;
+las fotos WEBP se convierten antes a PNG en su carpeta y se elimina el `.webp` original.
 `PackMerge` produce un plan con conflictos y firmas de XML/archivos; copia en un
 directorio nuevo y solo publica el nombre final después de completar imágenes
 y XML. Los packs de origen y las ediciones de la ventana principal se conservan.

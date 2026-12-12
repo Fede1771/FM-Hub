@@ -95,7 +95,7 @@ public partial class MainWindow
                 Require(tool.TryFindResource(typeof(Button)) is Style,"Tool lost the native button theme");
                 var photo=Children<TextBox>(tool).Single(c=>System.Windows.Automation.AutomationProperties.GetAutomationId(c)=="PortraitPhoto");photo.Text=Path.Combine(output,"synthetic-pack","9001.png");
                 Children<CheckBox>(tool).Single(c=>c.Content?.ToString()?.StartsWith("Detectar")==true).IsChecked=false;
-                var save=Children<Button>(tool).Single(b=>b.Content?.ToString()=="Guardar retrato en un pack nuevo…");Require(!save.IsEnabled,"Save enabled without preview");
+                var save=Children<Button>(tool).Single(b=>b.Content?.ToString()=="Guardar retrato PNG…");Require(!save.IsEnabled,"Save enabled without preview");
                 Children<Button>(tool).Single(b=>b.Content?.ToString()=="Preparar vista previa").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 await Until(()=>save.IsEnabled,90);Require(Children<Image>(tool).Single().Source is BitmapSource,"Portrait preview missing");CaptureTool(tool,"suite-portrait-tool.png");
                 tool.Width=720;tool.Height=540;await Task.Delay(100);Require(Children<ScrollViewer>(tool).First().ScrollableHeight>0,"Compact portrait workflow is not scrollable");

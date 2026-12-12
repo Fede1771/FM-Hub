@@ -2,7 +2,6 @@ fmsave==0.18.0
 ortools==9.15.6755
 pywebview==6.2.1; sys_platform == "win32"
 
-rapidocr==3.10.1
 opencv-python-headless==5.1.0.95
 onnxruntime==1.32.0
 Pillow>=12,<14

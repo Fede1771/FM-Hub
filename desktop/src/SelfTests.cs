@@ -358,6 +358,25 @@ public static class SelfTests
             var output=Path.Combine(root,"merge-cancelled");using var cancellation=new CancellationTokenSource();cancellation.Cancel();var source=Path.Combine(root,"cancel-source.png");File.WriteAllText(source,"source");
             var row=new GraphicRow{FullPath=source,RelativePath="1.png",ResourceId="1",Preset=Presets.ByKey("face")};try{PackMerge.Export(new([row],[],0,[]),output,cancellation.Token);throw new Exception("Cancellation ignored");}catch(IOException){}Require(!Directory.Exists(output),"Partial pack was published");
         });
+        Test("portrait export names each file face_ID.png and maps it in config.xml",()=>{
+            var a=Path.Combine(root,"portrait-a.png");var b=Path.Combine(root,"portrait-b.png");File.WriteAllText(a,"a");File.WriteAllText(b,"b");
+            var rows=new[]{("2000468148",a),("77",b)}.Select(x=>new GraphicRow{FullPath=x.Item2,RelativePath=PackMerge.PortraitFileName(x.Item1),ResourceId=x.Item1,Preset=Presets.ByKey("face")}).ToList();
+            var output=Path.Combine(root,"portrait-pack");PackMerge.Export(new(rows,[],0,[]),output,fileName:r=>PackMerge.PortraitFileName(r.ResourceId));
+            Require(File.ReadAllText(Path.Combine(output,"face_2000468148.png"))=="a"&&File.ReadAllText(Path.Combine(output,"face_77.png"))=="b","Portrait files not named face_ID.png");
+            var xml=File.ReadAllText(Path.Combine(output,"config.xml"));Require(xml.Contains("\"face_2000468148\"")&&xml.Contains("person/2000468148/portrait"),"Portrait mapping missing face_ID source");
+            var dup=new[]{rows[0],new GraphicRow{FullPath=b,RelativePath="x.png",ResourceId="2000468148",Preset=Presets.ByKey("face")}}.ToList();
+            try{PackMerge.Export(new(dup,[],0,[]),Path.Combine(root,"portrait-dup"),fileName:r=>PackMerge.PortraitFileName(r.ResourceId));throw new Exception("Duplicate portrait names accepted");}catch(IOException){}
+        });
+        Test("single portrait export writes only face_ID.png with no folder or config.xml",()=>{
+            var src=Path.Combine(root,"single-src.png");var src2=Path.Combine(root,"single-src2.png");File.WriteAllText(src,"png-v1");File.WriteAllText(src2,"png-v2");
+            var destDir=Path.Combine(root,"single-dest");Directory.CreateDirectory(destDir);
+            var dest=Path.Combine(destDir,PackMerge.PortraitFileName("2000500136"));
+            PackMerge.ExportSinglePortrait(src,dest);
+            Require(File.ReadAllText(dest)=="png-v1","Single portrait PNG content mismatch");
+            Require(Directory.GetDirectories(destDir).Length==0&&!File.Exists(Path.Combine(destDir,"config.xml")),"Unexpected subfolder or config.xml created");
+            PackMerge.ExportSinglePortrait(src2,dest);
+            Require(File.ReadAllText(dest)=="png-v2","Single portrait overwrite failed");
+        });
         File.WriteAllText(Path.Combine(root,"test-results.json"),JsonSerializer.Serialize(new {passed=failures==0,tests=results},new JsonSerializerOptions {WriteIndented=true}));
         return failures==0?0:1;
     }

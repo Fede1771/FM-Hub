@@ -50,7 +50,6 @@ Los [commits de referencia](upstream-1.7.0.json) fijan la procedencia revisada.
 | [FM Graphics Manager](https://github.com/rightmateapp/FM-Graphics-Manager) | Referencia funcional para resolver conflictos entre packs. No se redistribuye su aplicación ni se copió código fuente. |
 | [YuNet / OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) | Detector de rostro local. |
 | [U-2-Net](https://github.com/xuebinqin/U-2-Net) / [rembg](https://github.com/danielgatis/rembg) | Modelo U2NetP para transparencia local. Preprocesamiento e inferencia propios de FMHub. |
-| [RapidOCR](https://github.com/RapidAI/RapidOCR) / [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) | OCR y modelos PP-OCR locales. |
 
 Las licencias están en `desktop/docs/Legal/` y en el directorio `Legal` del MSI.
 El [manifiesto de modelos](../fm_app/data/models/manifest.json) incluye hashes,
