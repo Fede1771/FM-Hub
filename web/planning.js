@@ -14,7 +14,7 @@ export function planningController({state,render,toast,showDialog,refresh,saveCu
       if(!current(data))return;
       state.planning=value;state.planningError='';
     } catch(error) {if(current(data))state.planningError='No se pudo cargar o guardar la planificación: '+error.message;}
-    if(current(data)&&!['staff','live'].includes(state.view))render();
+    if(current(data)&&!['staff','live','scouting','next'].includes(state.view))render();
   }
   async function compare() {
     if(!state.data||!state.comparison)return;

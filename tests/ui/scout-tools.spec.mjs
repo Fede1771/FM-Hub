@@ -1,8 +1,14 @@
 import {test,expect} from '@playwright/test';
 test.beforeEach(async({request},info)=>{await request.post('/__test/change',{headers:{'X-FM-App':'1'},data:{career_id:`scout-tools:${info.project.name}:${info.testId}`}});});
 test('similitud respeta filtros y se conserva en vistas guardadas',async({page},info)=>{
+ let releaseAnalyze;const analyzeReleased=new Promise(resolve=>releaseAnalyze=resolve);
+ await page.route('**/api/analyze',async route=>{const response=await route.fetch();await analyzeReleased;await route.fulfill({response});});
  await page.goto('/#scouting');const form=page.locator('#market-form');await expect(form).toBeVisible();await expect(page.locator('#market-grid .tabulator-row').first()).toBeVisible();
- await form.locator('[name="similar_uid"]').selectOption('3');await form.locator('[name="similar_mode"]').selectOption('style');await form.locator('[name="max_value"]').fill('1200');await form.getByRole('button',{name:'Buscar perfiles'}).click();
+ await form.locator('[name="similar_uid"]').selectOption('3');await form.locator('[name="similar_mode"]').selectOption('style');await form.locator('[name="max_value"]').fill('1200');
+ releaseAnalyze();
+ await expect(page.locator('#content')).not.toHaveAttribute('aria-busy','true');
+ await expect(form.locator('[name="max_value"]')).toHaveValue('1200');
+ await form.getByRole('button',{name:'Buscar perfiles'}).click();
  await expect(page.locator('#content')).toContainText('RMSE');await expect(page.locator('#market-grid')).toContainText('Similitud /100');await expect(page.locator('#market-grid .tabulator-row')).toHaveCount(3);
  await page.locator('#market-preset-form [name="name"]').fill('Alternativas similares');await page.locator('#market-preset-form button').click();
  await expect(page.getByRole('button',{name:'Alternativas similares',exact:true})).toBeVisible();

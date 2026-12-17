@@ -83,6 +83,12 @@ class TestHandler(Handler):
         return super().do_GET()
 
 server.RequestHandlerClass=TestHandler
+_orig_handle_error=server.handle_error
+def _quiet_disconnect_error(request,client_address):
+    if isinstance(sys.exc_info()[1],(ConnectionAbortedError,ConnectionResetError,BrokenPipeError)):
+        return
+    _orig_handle_error(request,client_address)
+server.handle_error=_quiet_disconnect_error
 server.request_shutdown=server.shutdown
 address={'url':f'http://127.0.0.1:{server.server_port}','storage':temp.name}
 Path(sys.argv[2]).write_text(json.dumps(address),encoding='utf-8')

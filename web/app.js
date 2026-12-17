@@ -157,7 +157,7 @@ async function persist() {
 async function refresh() {
   if(!state.data) return;
   const data=state.data, prefs=structuredClone(state.prefs), request=gate.begin(data.id);
-  const syncView=()=>{if(['staff','live'].includes(state.view)){$('#content').setAttribute('aria-busy',String(state.busy));progress();}else render();};
+  const syncView=()=>{if(['staff','live','scouting','next','performance'].includes(state.view)){$('#content').setAttribute('aria-busy',String(state.busy));progress();}else render();};
   state.busy=true;state.error='';state.analysis=null;state.simulation=null;syncView();
   const body={dataset_id:data.id,...prefs};
   try {
