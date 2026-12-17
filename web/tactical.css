@@ -27,30 +27,24 @@
   padding: 18px;
   background: #111e2b;
   border: 1px solid #273b4d;
-  border-left: 6px solid var(--accent);
   display: flex;
   flex-direction: column;
   gap: 10px;
   box-shadow: 0 4px 16px rgba(0,0,0,0.22);
 }
 .advice-card.severity-danger {
-  border-left-color: #ff5c6a;
   background: linear-gradient(135deg, rgba(255, 92, 106, 0.12) 0%, #111e2b 55%);
 }
 .advice-card.severity-warning {
-  border-left-color: #f5a623;
   background: linear-gradient(135deg, rgba(245, 166, 35, 0.12) 0%, #111e2b 55%);
 }
 .advice-card.severity-info {
-  border-left-color: #38bdf8;
   background: linear-gradient(135deg, rgba(56, 189, 248, 0.12) 0%, #111e2b 55%);
 }
 .advice-card.severity-success {
-  border-left-color: #34d399;
   background: linear-gradient(135deg, rgba(52, 211, 153, 0.12) 0%, #111e2b 55%);
 }
 .advice-card.severity-purple {
-  border-left-color: #c084fc;
   background: linear-gradient(135deg, rgba(192, 132, 252, 0.12) 0%, #111e2b 55%);
 }
 
@@ -196,13 +190,13 @@
   gap: 10px;
 }
 .reinforcement-card.priority-alta {
-  border-left: 5px solid #ff5c6a;
+  border-color: color-mix(in srgb, #ff5c6a 52%, #233a4d);
 }
 .reinforcement-card.priority-media {
-  border-left: 5px solid #f5a623;
+  border-color: color-mix(in srgb, #f5a623 52%, #233a4d);
 }
 .reinforcement-card.priority-baja {
-  border-left: 5px solid #38bdf8;
+  border-color: color-mix(in srgb, #38bdf8 52%, #233a4d);
 }
 .reinforcement-title-box {
   display: flex;
@@ -452,7 +446,6 @@
 .match-checklist-card {
   background: linear-gradient(135deg, #132738 0%, #0d1e2c 100%);
   border: 1px solid #2a4c68;
-  border-left: 4px solid var(--accent);
   border-radius: 10px;
   padding: 16px 20px;
   margin: 16px 0 20px;
@@ -594,16 +587,16 @@
   box-shadow: 0 4px 14px rgba(0,0,0,0.25);
 }
 .player-grouped-card.severity-danger {
-  border-left: 4px solid #ff5c6a;
+  border-color: color-mix(in srgb, #ff5c6a 52%, #233a4d);
 }
 .player-grouped-card.severity-warning {
-  border-left: 4px solid #f5a623;
+  border-color: color-mix(in srgb, #f5a623 52%, #233a4d);
 }
 .player-grouped-card.severity-info {
-  border-left: 4px solid #38bdf8;
+  border-color: color-mix(in srgb, #38bdf8 52%, #233a4d);
 }
 .player-grouped-card.severity-purple {
-  border-left: 4px solid #c084fc;
+  border-color: color-mix(in srgb, #c084fc 52%, #233a4d);
 }
 
 .player-grouped-header {

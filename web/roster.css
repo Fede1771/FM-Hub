@@ -145,7 +145,6 @@
 .squad-balance-banner {
   background: #0d231d;
   border: 1px solid #1a4538;
-  border-left: 4px solid var(--accent);
   padding: 14px 18px;
   border-radius: 8px;
   display: flex;
@@ -216,7 +215,6 @@
 .squad-candidate-notice.notice-loan {
   background: #0f2334;
   border: 1px solid #1e4566;
-  border-left: 4px solid #60a5fa;
   padding: 14px 18px;
   border-radius: 8px;
   margin: 16px 0;
@@ -230,7 +228,6 @@
 .squad-candidate-notice.notice-sell {
   background: #231d10;
   border: 1px solid #4a3c1d;
-  border-left: 4px solid #f59e0b;
   padding: 14px 18px;
   border-radius: 8px;
   margin: 16px 0;

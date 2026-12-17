@@ -45,6 +45,9 @@ for style in original['styles']:
 server.test_counts={}
 
 class TestHandler(Handler):
+    # Reuse local connections across the many CSS and module requests from Chromium.
+    protocol_version = "HTTP/1.1"
+
     def do_POST(self):
         self.server.test_counts[self.path]=self.server.test_counts.get(self.path,0)+1
         if self.path=='/__test/legacy-preferences':

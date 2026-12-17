@@ -118,8 +118,8 @@
   margin-top: 6px;
   padding: 6px 10px;
   background: rgba(255, 255, 255, 0.03);
-  border-left: 3px solid #38bdf8;
-  border-radius: 0 4px 4px 0;
+  border: 1px solid var(--line);
+  border-radius: 4px;
   display: flex;
   flex-direction: column;
   gap: 4px;

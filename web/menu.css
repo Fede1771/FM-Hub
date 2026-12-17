@@ -22,7 +22,7 @@ body.sidebar-collapsed #nav a { margin:2px 0; }
   #sidebar .sidebar-header { display:flex; width:100%; flex-direction:row !important; }
   #sidebar .brand,#sidebar .brand-text { display:flex !important; }
   #sidebar .brand { font-size:1.6rem; }
-  #sidebar .menu-close { display:inline-flex; order:2; margin-left:auto; padding:0; min-height:36px; width:36px; font-size:1.2rem; }
+  #sidebar .menu-close { display:inline-flex; order:2; margin-left:auto; padding:0; min-height:44px; width:44px; font-size:1.2rem; }
   #nav { display:block !important; width:100%; }
   #nav .nav-group,body.sidebar-collapsed #nav .nav-group { display:block; margin-bottom:16px; }
   #nav .workspace-label,body.sidebar-collapsed #nav .workspace-label { display:block !important; }
@@ -32,7 +32,7 @@ body.sidebar-collapsed #nav a { margin:2px 0; }
   #sidebar .local-badge { display:none; }
   #sidebar .shutdown-btn,body.sidebar-collapsed #sidebar .shutdown-btn { justify-content:flex-start; width:auto !important; height:auto !important; }
   #sidebar .shutdown-text { display:inline !important; }
-  .menu-open-button { display:inline-flex; min-width:38px; padding:6px; }
+  .menu-open-button { display:inline-flex; min-width:44px; min-height:44px; padding:10px; }
 }
 @media(prefers-reduced-motion:reduce) { #sidebar,.main-shell { transition:none; } }
 @media print { .menu-open-button,.menu-backdrop { display:none !important; } }

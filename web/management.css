@@ -15,10 +15,10 @@
   gap: 3px;
   box-shadow: 0 4px 12px rgba(0,0,0,0.2);
 }
-.contract-summary-pill.urgency-danger { border-top: 3px solid #ef4444; }
-.contract-summary-pill.urgency-warning { border-top: 3px solid #f59e0b; }
-.contract-summary-pill.urgency-option { border-top: 3px solid #8b5cf6; }
-.contract-summary-pill.urgency-stable { border-top: 3px solid #10b981; }
+.contract-summary-pill.urgency-danger { border-color: color-mix(in srgb, #ef4444 55%, #233a4d); }
+.contract-summary-pill.urgency-warning { border-color: color-mix(in srgb, #f59e0b 55%, #233a4d); }
+.contract-summary-pill.urgency-option { border-color: color-mix(in srgb, #8b5cf6 55%, #233a4d); }
+.contract-summary-pill.urgency-stable { border-color: color-mix(in srgb, #10b981 55%, #233a4d); }
 
 .contract-summary-pill strong {
   font-size: 1.4rem;
@@ -30,7 +30,7 @@
 }
 
 .urgent-contracts-panel {
-  border-left: 4px solid #ef4444;
+  border-color: rgba(239, 68, 68, 0.4);
   margin-bottom: 24px;
 }
 .alert-title-danger {
@@ -47,7 +47,6 @@
 .urgent-contract-card {
   background: #0f1c27;
   border: 1px solid rgba(239, 68, 68, 0.3);
-  border-left: 3px solid #ef4444;
   border-radius: 8px;
   padding: 14px;
   display: flex;

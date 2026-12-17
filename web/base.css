@@ -76,8 +76,8 @@ form { display: grid; gap: 20px; }
 .tag { display: inline-block; color: #d9e9f3; background: #263d4f; border: 1px solid #435e73; border-radius: 5px; font-size: .75rem; padding: 4px 8px; }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 25px; margin-bottom: 24px; }
 .panel > :last-child { margin-bottom: 0; }
-.notice { padding: 16px 20px; border: 1px solid #3b5765; border-left: 3px solid var(--accent); border-radius: 8px; background: #172936; margin-bottom: 20px; font-size: .875rem; line-height: 1.65; color: #c8d8e2; }
-.notice.warning { border-color: #695d43; border-left-color: var(--warning); background: #2b271f; color: var(--warning); }
+.notice { padding: 16px 20px; border: 1px solid #3b5765; border-radius: 8px; background: #172936; margin-bottom: 20px; font-size: .875rem; line-height: 1.65; color: #c8d8e2; }
+.notice.warning { border-color: #695d43; background: #2b271f; color: var(--warning); }
 .notice p, .notice li { color: inherit; }
 .empty { padding: 50px 20px; text-align: center; }
 @keyframes skeletonPulse {

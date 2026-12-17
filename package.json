@@ -3,6 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "review:visual": "playwright test design.spec.mjs",
+    "review:quality": "npm run review:visual && node tools/design-review.mjs",
+    "unslop:detect": "unslop-anything detect --platform web web",
+    "design:check": "impeccable detect web",
     "vendor": "node tools/vendor_frontend.mjs",
     "test:ui": "playwright test",
     "test:frontend": "node --test tests/frontend.test.mjs",
@@ -14,6 +18,8 @@
   },
   "devDependencies": {
     "@fluentui/svg-icons": "1.1.347",
-    "@playwright/test": "1.65.2"
+    "@playwright/test": "1.65.2",
+    "impeccable": "4.13.16",
+    "unslop-anything": "4.0.0"
   }
 }

@@ -25,7 +25,7 @@ body.sidebar-collapsed .appearance-label { display:none; }
 [data-club-theme] input:not([type=checkbox]):not([type=radio]):not([type=color]),
 [data-club-theme] select,[data-club-theme] textarea { background:var(--club-input); color:var(--text); border-color:var(--line); }
 [data-club-theme] input:focus,[data-club-theme] select:focus,[data-club-theme] textarea:focus { border-color:var(--accent); }
-[data-club-theme] .notice:not(.warning):not(.danger) { background:var(--raised); border-color:var(--line); border-left-color:var(--accent); }
+[data-club-theme] .notice:not(.warning):not(.danger) { background:var(--raised); border-color:var(--line); }
 [data-club-theme] .exec-card { background:var(--panel); border-color:var(--line); }
 [data-club-theme] .exec-card-match { background:linear-gradient(140deg,var(--club-selected),var(--panel)); border-color:var(--line); border-top-color:var(--accent); }
 [data-club-theme] .exec-card-match .exec-icon,

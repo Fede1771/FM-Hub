@@ -82,6 +82,8 @@ Pruebas y empaquetado (MSI generado en `dist/FMHub-Setup.msi`):
 .\.venv\Scripts\python.exe -B -m unittest discover -s tests -p "test_*.py"
 npm run test:frontend
 npm run test:ui
+npm run design:check
+.\review-quality.ps1
 node tests/browser.test.mjs
 .\.venv\Scripts\python.exe -B tools/build_installer.py --version 1.7.1
 .\.venv\Scripts\python.exe -B tools/smoke_packaged.py dist/FMHub/analyzer/TouchlineBackend.exe

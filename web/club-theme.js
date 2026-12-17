@@ -108,11 +108,14 @@ export function themeTokens(palette) {
   const p=palette.primary,bg=mix('#090f17',p,.08),panel=mix('#14202b',p,.13);
   // Account for selected navigation and brighter raised controls, too.
   const selected=mix(panel,p,.14),raised=mix('#233344',p,.16);
-  const accent=readable(p,luminance(selected)>luminance(raised)?selected:raised);
+  const brightest=luminance(selected)>luminance(raised)?selected:raised;
+  const accent=readable(p,brightest);
+  // Leave contrast headroom for secondary labels on tinted surfaces.
+  const muted=contrast('#adbbc9',brightest)>=5.5?'#adbbc9':readable('#adbbc9',brightest);
   return {'--club-primary':p,'--club-secondary':palette.secondary,'--bg':bg,'--panel':panel,
     '--club-primary-ink':contrast(p,'#ffffff')>contrast(p,'#102030')?'#ffffff':'#102030',
     '--surface':mix('#15222f',p,.14),'--raised':raised,'--line':mix('#425262',p,.22),'--border':mix('#425262',p,.22),
-    '--accent':accent,'--accent-ink':contrast(accent,'#102030')>=4.5?'#102030':'#ffffff',
+    '--muted':muted,'--accent':accent,'--accent-ink':contrast(accent,'#102030')>=4.5?'#102030':'#ffffff',
     '--club-accent-hover':mix(accent,'#ffffff',.14),'--club-accent-active':mix(accent,bg,.08),
     '--club-selected':selected,'--club-input':mix(bg,panel,.45),'--club-aside':mix(bg,panel,.4),
     '--club-secondary-ink':readable(palette.secondary,panel)};
