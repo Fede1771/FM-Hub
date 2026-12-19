@@ -8,9 +8,15 @@ const packages=[
   ['tabulator-tables','dist/js/tabulator.min.js','tabulator.min.js'],
   ['tabulator-tables','dist/css/tabulator_midnight.min.css','tabulator.min.css'],
   ['echarts','dist/echarts.min.js','echarts.min.js'],
+  ['konva','konva.min.js','konva.min.js'],
+  ['ola','ola.min.js','ola.min.js'],
+  ['gifenc','dist/gifenc.esm.js','gifenc.esm.js'],
   ['tabulator-tables','LICENSE','TABULATOR-LICENSE.txt'],
   ['echarts','LICENSE','ECHARTS-LICENSE.txt'],
   ['echarts','NOTICE','ECHARTS-NOTICE.txt'],
+  ['konva','LICENSE','KONVA-LICENSE.txt'],
+  ['ola','LICENSE','OLA-LICENSE.txt'],
+  ['gifenc','LICENSE.md','GIFENC-LICENSE.txt'],
 ];
 const manifest=[];
 for(const [pkg,source,name] of packages){

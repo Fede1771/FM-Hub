@@ -28,6 +28,7 @@ import {currentView, freshDraft, storedDraft, reconcileCurrentDraft, isDraftComp
 import {reconcile, preferenceKey, contextKey} from './session.js';
 import {esc, date} from './format.js';
 import {navigation, navIcons, welcome, overview, tactics, contractsView, scoutingView, companionView, roster, methodology, playerRows, playerDialog, groupDialog, syncDialog} from './views.js';
+import {capturePitchCoords, animatePitchPhaseTransition, openTacticalBoard} from './tactical-board.js';
 
 const $ = selector => document.querySelector(selector);
 const gate = new RequestGate();
@@ -332,6 +333,14 @@ async function action(name, button) {
     $('#dialog').close();$('#current-editor-accordion').open=true;const input=$('#current-player-'+button.dataset.index);input?.scrollIntoView({block:'center'});input?.focus({preventScroll:true});return;
   }
   if(name==='companion')return showDialog(companionView(state));
+  if(name==='open-tactical-board') {
+    const activeTactic = state.view==='current'
+      ? state.currentResult
+      : (state.prefs?.formation==='auto' ? state.analysis?.requested_tactic||state.analysis?.tactics?.[0] : state.simulation);
+    if(!activeTactic) { toast('No hay un once activo para mostrar en la pizarra.', true); return; }
+    openTacticalBoard(activeTactic, state.phase, state.byId, showDialog);
+    return;
+  }
   if(name==='popout-companion') {
     window.open('/?companion=1#'+(state.view==='current'?'current':'tactics'),'FMHubCompanion','width=460,height=720,menubar=no,toolbar=no,location=no,status=no,resizable=yes');
     return;
@@ -446,7 +455,13 @@ document.addEventListener('click',event=>{
       const input=$('#current-player-'+button.dataset.currentSlot);
       input?.scrollIntoView({block:'center'});input?.focus({preventScroll:true});return;
     }
-    if(button.dataset.phase) {state.phase=button.dataset.phase;render();return;}
+    if(button.dataset.phase) {
+      const prevCoords = capturePitchCoords($('#content'));
+      state.phase=button.dataset.phase;
+      render();
+      animatePitchPhaseTransition(prevCoords, $('#content'));
+      return;
+    }
     if(button.dataset.formation) {state.prefs.formation=button.dataset.formation;if(state.view!=='tactics'){state.view='tactics';location.hash='tactics';}return refresh();}
     if(button.dataset.downloadPlayer) {
       const p=state.byId.get(Number(button.dataset.downloadPlayer));

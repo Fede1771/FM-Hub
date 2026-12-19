@@ -18,6 +18,24 @@
     "sha256": "b66b25aeb4df84e33199dc21694014d336d222cbd9deb0e5a7c14bd6aa0d0fd0"
   },
   {
+    "package": "konva",
+    "version": "10.14.0",
+    "file": "konva.min.js",
+    "sha256": "e5d23c1d944b30795d309ef557691f7f6d35391946610154193c1ab994f6f49b"
+  },
+  {
+    "package": "ola",
+    "version": "1.2.2",
+    "file": "ola.min.js",
+    "sha256": "745a8a68fa57eb9efc1d2f784c30bc9e587f3b3674e88d9cc25abd1ada8e1766"
+  },
+  {
+    "package": "gifenc",
+    "version": "1.0.3",
+    "file": "gifenc.esm.js",
+    "sha256": "217761244379253ba5815510d3048a4fb1f4c4dbe9fb51a5cfbfe26f34eec093"
+  },
+  {
     "package": "tabulator-tables",
     "version": "6.7.1",
     "file": "TABULATOR-LICENSE.txt",
@@ -34,5 +52,23 @@
     "version": "6.1.0",
     "file": "ECHARTS-NOTICE.txt",
     "sha256": "d491d358344f842685c1b1585970999db65fe30ecf7ef3867af8814f4016c016"
+  },
+  {
+    "package": "konva",
+    "version": "10.14.0",
+    "file": "KONVA-LICENSE.txt",
+    "sha256": "7190132c82df30243dc2ba512c9509ea3b629329b4266e9f2c3b5dbd04029613"
+  },
+  {
+    "package": "ola",
+    "version": "1.2.2",
+    "file": "OLA-LICENSE.txt",
+    "sha256": "0ec9334bb161acffd662d2c5a630179f600cc362714926fc6f71c2404efef270"
+  },
+  {
+    "package": "gifenc",
+    "version": "1.0.3",
+    "file": "GIFENC-LICENSE.txt",
+    "sha256": "47bc590c39d8ccccfc544875a9faebf44bafa828ef20315b396b5d0629f0cfd6"
   }
 ]

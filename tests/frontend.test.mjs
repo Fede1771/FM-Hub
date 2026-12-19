@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import {reconcile,preferenceKey,contextKey,filteredPlayers} from '../web/session.js';
 import {RequestGate} from '../web/api.js';
 import {date,esc} from '../web/format.js';
@@ -8,6 +9,7 @@ import {supportRunsRecovery,rolePlan} from '../web/tactics-view.js';
 import {storedDraft,reconcileCurrentDraft,draftPitch,currentView,CURRENT_READER_VERSION,actionKey,isActionChecked} from '../web/current-view.js';
 import {companionView} from '../web/views.js';
 import {historyView,observationPair,comparisonResult,defaultComparison} from '../web/planning-view.js';
+import {interpolateCoords,buildArrowGeometry,buildTransitionFrames} from '../web/tactical-board.js';
 
 const data={id:'save1',career_id:'career',default_primary_slot:0,slots:[0,1],styles:{possession:{},press:{}},players:[{uid:1,name:'Álvarez',team_slot:0,natural_positions:['STC'],age:23},{uid:2,name:'Gómez',team_slot:1,natural_positions:['MC'],age:18}],formations_catalog:[{id:'352'}],instruction_options:{tempo:[{value:'Lower'}]}};
 
@@ -357,4 +359,30 @@ test('checklist identity isolates phases and careers and migrates legacy marks',
   assert.equal(localStorage.getItem('touchline:chk:' + keyCp), '1');
 
   assert.equal(isActionChecked('non_existent_key', 'legacy_none'), false);
+});
+
+test('vendor manifest includes konva, ola, and gifenc with valid SHA-256 hashes',()=>{
+  const manifest=JSON.parse(fs.readFileSync(new URL('../web/vendor/manifest.json',import.meta.url),'utf8'));
+  for(const pkg of ['konva','ola','gifenc']){
+    const entry=manifest.find(x=>x.package===pkg&&/\.(m?js)$/.test(x.file));
+    assert.ok(entry,`missing bundle entry for ${pkg}`);
+    assert.match(entry.sha256,/^[a-f0-9]{64}$/);
+  }
+});
+
+test('tactical board pure helpers interpolate coordinates, build arrows, and emit CP-SP-CP frames',()=>{
+  assert.deepEqual(interpolateCoords([20,80],[60,40],0),[20,80]);
+  assert.deepEqual(interpolateCoords([20,80],[60,40],0.5),[40,60]);
+  assert.deepEqual(interpolateCoords([20,80],[60,40],1),[60,40]);
+  assert.deepEqual(interpolateCoords([20,80],[60,40],2),[60,40]);
+  assert.deepEqual(interpolateCoords([20,80],[60,40],-1),[20,80]);
+
+  assert.equal(buildArrowGeometry([50,50],[50.5,50.5],500,600),null);
+  assert.deepEqual(buildArrowGeometry([20,80],[40,60],500,600),[100,480,200,360]);
+
+  const frames=buildTransitionFrames([{number:1,name:'GK',ip:[50,90],oop:[50,88]},{number:9,name:'ST',ip:[50,20],oop:[50,40]}],4);
+  assert.equal(frames.length,14);
+  assert.deepEqual(frames[0][1].coords,[50,20]);
+  assert.deepEqual(frames[7][1].coords,[50,40]);
+  assert.deepEqual(frames.at(-1)[1].coords,[50,20]);
 });

@@ -470,9 +470,12 @@ export function currentView(state) {
       <section class="panel current-pitch-panel">
         <div class="split">
           <h2>Tu once en cancha</h2>
-          <div class="segmented" role="group" aria-label="Fase táctica">
-            <button data-phase="ip" aria-pressed="${state.phase==='ip'}">Con posesión (CP)</button>
-            <button data-phase="oop" aria-pressed="${state.phase==='oop'}">Sin posesión (SP)</button>
+          <div class="pitch-header-actions">
+            <div class="segmented" role="group" aria-label="Fase táctica">
+              <button data-phase="ip" aria-pressed="${state.phase==='ip'}">Con posesión (CP)</button>
+              <button data-phase="oop" aria-pressed="${state.phase==='oop'}">Sin posesión (SP)</button>
+            </div>
+            <button type="button" class="button" data-action="open-tactical-board">Pizarra y exportar</button>
           </div>
         </div>
         ${pitch(result,state.phase,state.byId)}

@@ -663,3 +663,39 @@
   font-weight: 600;
 }
 
+/* Interactive tactical board dialog (Konva + Ola + gifenc) */
+.pitch-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.tactical-board-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 560px;
+}
+.tactical-board-header h2 {
+  margin: 4px 0;
+}
+.tactical-board-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tactical-board-stage {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  overflow-x: auto;
+  border-radius: 8px;
+  border: 1px solid #344e5e;
+  background: #0e2820;
+  padding: 6px;
+}
+.tactical-board-status {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
