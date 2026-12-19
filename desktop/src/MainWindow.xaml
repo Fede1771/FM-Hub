@@ -30,6 +30,7 @@
                     <MenuItem Header="Preparar retrato…" Click="Portrait_Click"/>
                     <MenuItem Header="Preparar retratos en lote…" Click="BatchPortraits_Click"/>
                     <MenuItem Header="Combinar dos packs…" Click="MergePacks_Click"/>
+                    <MenuItem Header="Comparar caras instaladas…" Click="CompareInstalledFaces_Click"/>
                     <Separator/>
                     <MenuItem Header="Ver XML que se generará" Click="Preview_Click"/>
                     <MenuItem Header="Pegar IDs en las filas seleccionadas" Click="PasteIds_Click"/>

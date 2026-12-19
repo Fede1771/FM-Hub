@@ -104,6 +104,15 @@ public static class UiSelfTests
         }
         var window = new MainWindow();
         T Control<T>(string name) where T : FrameworkElement => (T)window.FindName(name);
+        IEnumerable<T> Descendants<T>(DependencyObject parent) where T : DependencyObject
+        {
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+            {
+                var child = VisualTreeHelper.GetChild(parent, i);
+                if (child is T match) yield return match;
+                foreach (var nested in Descendants<T>(child)) yield return nested;
+            }
+        }
         var grid = Control<DataGrid>("RowsGrid");
         List<GraphicRow> Rows() => grid.ItemsSource.Cast<GraphicRow>().ToList();
         try
@@ -133,6 +142,42 @@ public static class UiSelfTests
                 await Until(() => Control<Image>("SelectedImage").Source is not null);
                 Require(Rows().Count == 2 && Control<Image>("SelectedImage").Source is not null, "Load or decoder failed");
                 Require(Control<TextBlock>("SaveStateText").Text.Contains("sin guardar"), "New mappings are not marked pending");
+            });
+            await Test("installed faces tool compares IDs and keeps export separate", async () => {
+                var installed = Path.Combine(directory, "installed-faces");
+                Directory.CreateDirectory(installed);
+                File.Copy(Path.Combine(pack, "1002.png"), Path.Combine(installed, "face_1002.png"), true);
+                window.Show();
+                await Until(() => window.IsLoaded);
+                window.CompareInstalledFaces_Click(window, new RoutedEventArgs());
+                var tool = window.OwnedWindows.Cast<Window>().Single();
+                try
+                {
+                    await Until(() => tool.IsLoaded);
+                    var installedBox = Descendants<TextBox>(tool).Single(box => System.Windows.Automation.AutomationProperties.GetName(box) == "Carpeta de caras instaladas");
+                    installedBox.Text = installed;
+                    var compare = Descendants<Button>(tool).Single(button => button.Content?.ToString() == "Comparar");
+                    Require(compare.IsEnabled, "Compare stayed disabled after choosing both folders");
+                    compare.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var resultGrid = Descendants<DataGrid>(tool).Single();
+                    await Until(() => resultGrid.Items.Count == 2);
+                    Require(resultGrid.EnableRowVirtualization && resultGrid.Items.Cast<InstalledFace>().All(face => !face.Present), "Missing faces view is wrong");
+                    var scope = Descendants<ComboBox>(tool).Single(box => System.Windows.Automation.AutomationProperties.GetName(box) == "Imágenes a preparar");
+                    Require(scope.IsEnabled && Descendants<Button>(tool).Single(button => button.Content?.ToString() == "Preparar pack face_ID…").IsEnabled, "Export was not offered after comparison");
+                    var filter = Descendants<ComboBox>(tool).Single(box => System.Windows.Automation.AutomationProperties.GetName(box) == "Filtrar resultado de la comparación");
+                    filter.SelectedIndex = 1;
+                    Require(resultGrid.Items.Count == 3, "Present faces disappeared from full view");
+                    filter.SelectedIndex = 0;
+                    tool.UpdateLayout();
+                    var bitmap = new RenderTargetBitmap((int)tool.ActualWidth, (int)tool.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+                    bitmap.Render(tool);
+                    var encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(bitmap));
+                    using (var stream = File.Create(Path.Combine(directory, "ui-installed-faces-tool.png"))) encoder.Save(stream);
+                    tool.Width = 720; tool.Height = 540;
+                    await Task.Delay(100);
+                    Require(Descendants<ScrollViewer>(tool).First().ScrollableHeight > 0, "Compact comparison tool cannot scroll");
+                }
+                finally { tool.Close(); window.Hide(); }
             });
             await Test("no-result search offers recovery without changing included images", async () => {
                 Control<TextBox>("SearchBox").Text = "no-such-file-xyz";

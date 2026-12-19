@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/Fede1771/FM-Hub/actions/workflows/ci.yml"><img src="https://github.com/Fede1771/FM-Hub/actions/workflows/ci.yml/badge.svg" alt="Verify and package FM Hub"></a>
-  <a href="https://github.com/Fede1771/FM-Hub/releases/latest"><img src="https://img.shields.io/badge/versi%C3%B3n-1.8.0-blue" alt="Versión 1.8.0"></a>
+  <a href="https://github.com/Fede1771/FM-Hub/releases/latest"><img src="https://img.shields.io/badge/versi%C3%B3n-1.8.1-blue" alt="Versión 1.8.1"></a>
   <img src="https://img.shields.io/badge/plataforma-Windows%20x64-0078D6" alt="Windows x64">
   <img src="https://img.shields.io/badge/stack-Python%20%2B%20.NET%2010%20%2B%20WebView2-2ea44f" alt="Python, .NET 10 y WebView2">
 </p>
@@ -38,7 +38,7 @@
 | Módulo | Qué permite hacer |
 | --- | --- |
 | **Analizador FM** | Importar partidas `.fm` o capturar en vivo (solo lectura en memoria), analizar plantilla, táctica, cobertura por zonas, partidos, ojeo por similitud, cuerpo técnico y escenarios. |
-| **Config FM** | Gestionar packs de caras, escudos y camisetas, validar y editar IDs, generar `config.xml`, recortar retratos individuales o en lote (YuNet + U2NetP) y combinar dos packs. |
+| **Config FM** | Gestionar packs de caras, escudos y camisetas, validar y editar IDs, generar `config.xml`, recortar retratos individuales o en lote (YuNet + U2NetP), combinar dos packs y comparar caras con una carpeta instalada. |
 
 **Límites y alcance:** las partidas `.fm` se procesan sobre copias sin modificar el archivo original ni el juego en memoria. Los índices de encaje y similitud (0–100) son métricas propias orientativas y no exportan tácticas `.fmf`.
 
@@ -54,6 +54,7 @@
 - **Ojeo y similares:** comparación por *Nivel de atributos* o *Perfil relativo / estilo* (mínimo 80 % comparable, separando arqueros y campo), vistas guardadas y exportación CSV.
 - **Cuerpo técnico:** evaluación para 17 funciones desde CSV (hasta 500 empleados) o captura en vivo con pesos personalizables (0–10).
 - **Config FM:** caché de miniaturas limitada a `32 MiB`, respaldo automático de `config.xml`, conversión automática `.webp → .png` y atajos **Ctrl+O** (carpeta), **Ctrl+F** (buscar), **F2** (editar ID), **Ctrl+S** (guardar `config.xml`).
+- **Comparar caras instaladas:** en Config FM → Herramientas → **Comparar caras instaladas…**, elegí el pack y la carpeta `faces` del juego. La comparación usa los IDs de nombres `ID.png` o `face_ID.png`, sin comparar las fotos visualmente. Podés guardar la lista de faltantes o preparar, en una carpeta nueva, solo las faltantes o todo el pack con nombres `face_ID.png` y su `config.xml`. Los PNG se copian sin cambios; los JPG/WEBP se intentan codificar como PNG sin cambiar el tamaño ni recortar. Los originales y la carpeta instalada no se modifican.
 
 ## Guía de instalación
 ---
@@ -103,7 +104,8 @@ npm run design:check
 node tests/browser.test.mjs
 
 # 4. Compilar instalador MSI en dist/FMHub-Setup.msi
-.\.venv\Scripts\python.exe -B tools/build_installer.py --version 1.8.0
+wix extension add WixToolset.UI.wixext/4.0.6
+.\.venv\Scripts\python.exe -B tools/build_installer.py --version 1.8.1
 .\tools\verify_suite.ps1
 ```
 
@@ -133,7 +135,7 @@ node tests/browser.test.mjs
 ## Información adicional
 ---
 
-- [Notas de 1.8.0](docs/releases/1.8.0.md) · [Arquitectura](docs/arquitectura.md) · [Documentación original Config FM](desktop/README-CONFIG-ORIGINAL.md)
+- [Notas de 1.8.1](docs/releases/1.8.1.md) · [Arquitectura](docs/arquitectura.md) · [Documentación original Config FM](desktop/README-CONFIG-ORIGINAL.md)
 - [Sistema de diseño (`DESIGN.md`)](DESIGN.md) · [Producto (`PRODUCT.md`)](PRODUCT.md)
 
 ## Licencia

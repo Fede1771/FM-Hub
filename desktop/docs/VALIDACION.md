@@ -1,6 +1,28 @@
-# Revisión y pruebas — actualizado el 07/11/2026
+# Revisión y pruebas — actualizado el 19/12/2026
 
-Este documento conserva el historial de revisiones. El código fuente vigente es 0.4.0, validado en `build/portable-0.4.0/`. El último release publicado sigue siendo 0.3.0. Los resultados anteriores se conservan como historial.
+Este documento conserva el historial de revisiones. Las secciones de versiones anteriores describen el estado y los releases de aquel momento.
+
+## Comparación de caras instaladas — 19/12/2026
+
+Se agregó una herramienta de solo lectura que compara IDs de archivos `ID.png` o
+`face_ID.png` de un pack con nombres `face_ID.png` en una carpeta instalada.
+Muestra presentes y faltantes con páginas de 250 filas, permite guardar la lista
+de faltantes y prepara un pack nuevo con las faltantes o con todas las imágenes.
+La salida usa nombres `face_ID.png` y un `config.xml` nuevo. Los PNG se copian sin
+cambios; JPG y WEBP se intentan codificar como PNG sin recorte ni cambio de tamaño.
+
+Se restauraron las dependencias desde NuGet y se ejecutó
+`./build.ps1 -RunTests -RunPerformanceTests -OutputDirectory build/portable-1.7.0`.
+El portable completo pasó **41 pruebas del motor**, **17 pruebas WPF**,
+**11 pruebas de caché** y la prueba de rendimiento con **600.000 registros
+sintéticos**. La prueba WPF incluye una captura de la nueva ventana y su diseño
+compacto. Los casos nuevos verifican conteos, duplicados, exportación parcial y
+completa, preservación de PNG, conversión de JPG, mapeos XML y conservación de
+originales. No se probaron packs personales.
+
+Se compiló el motor Python con PyInstaller y se generó un MSI local **1.8.1**
+con WiX 4.0.6. El verificador oficial del contenido empaquetado pasó **10 pruebas
+de integración**. El MSI no está firmado digitalmente.
 
 ## Integración 0.4.0 — 07/11/2026
 

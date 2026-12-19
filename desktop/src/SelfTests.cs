@@ -2,6 +2,8 @@ using System.IO;
 using System.Text;
 using System.Text.Json;
 using System.Xml.Linq;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace FmGraphicsStudio;
 
@@ -25,6 +27,37 @@ public static class SelfTests
             Require(MappingEngine.SuggestId("name_1002")=="1002","One numeric group");
             Require(MappingEngine.SuggestId("player_1001_2026")=="","Ambiguous ID must stay empty");
             Require(MappingEngine.SuggestId("player")=="","No implicit ID zero");
+        });
+        Test("installed faces comparison and face_ID export keep originals and build mappings",()=>{
+            var fixture=Path.Combine(root,"installed-faces-"+Guid.NewGuid().ToString("N"));
+            var source=Path.Combine(fixture,"source"); var installed=Path.Combine(fixture,"installed");
+            var outputParent=Path.Combine(fixture,"output");
+            Directory.CreateDirectory(source);Directory.CreateDirectory(installed);Directory.CreateDirectory(outputParent);
+            var png=Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=");
+            File.WriteAllBytes(Path.Combine(source,"123.png"),png);
+            File.WriteAllBytes(Path.Combine(source,"face_124.png"),png);
+            File.WriteAllBytes(Path.Combine(installed,"face_124.png"),png);
+            File.WriteAllBytes(Path.Combine(source,"notes.png"),png);
+            var bitmap=BitmapSource.Create(2,1,96,96,PixelFormats.Bgr24,null,new byte[]{0,0,255,0,255,0},6);
+            var jpeg=new JpegBitmapEncoder();jpeg.Frames.Add(BitmapFrame.Create(bitmap));
+            using(var stream=File.Create(Path.Combine(source,"125.jpg")))jpeg.Save(stream);
+            var result=InstalledFaces.Compare(source,installed);
+            Require(result.Images.Count==3&&result.PresentCount==1&&result.MissingCount==2&&result.Skipped==1,"Comparison counts wrong");
+            try{InstalledFaces.Compare(fixture,source);throw new Exception("Nested folders accepted");}catch(IOException ex) when(ex.Message.Contains("independientes")){}
+            Require(result.Images.Single(i=>i.Id=="123").ExpectedName=="face_123.png","Expected name wrong");
+            try{InstalledFaces.RequireOutputOutsideInputs(Path.Combine(installed,"list.txt"),result);throw new Exception("Report allowed inside installed faces");}catch(IOException){}
+            var missing=InstalledFaces.Export(result,true,outputParent);
+            Require(File.Exists(Path.Combine(missing,"face_123.png"))&&File.Exists(Path.Combine(missing,"face_125.png"))&&!File.Exists(Path.Combine(missing,"face_124.png")),"Missing-only export wrong");
+            Require(File.ReadAllBytes(Path.Combine(missing,"face_123.png")).SequenceEqual(png),"PNG bytes changed");
+            var converted=BitmapDecoder.Create(new Uri(Path.Combine(missing,"face_125.png")),BitmapCreateOptions.None,BitmapCacheOption.OnLoad).Frames[0];
+            Require(converted.PixelWidth==2&&converted.PixelHeight==1,"JPEG dimensions changed during conversion");
+            var records=MappingEngine.ReadConfig(Path.Combine(missing,"config.xml")).Descendants("list").Elements("record").ToArray();
+            Require(records.Length==2&&records.Any(r=>(string?)r.Attribute("from")=="face_125"&&(string?)r.Attribute("to")=="graphics/pictures/person/125/portrait"),"Exported config mapping wrong");
+            var complete=InstalledFaces.Export(result,false,outputParent);
+            Require(Directory.EnumerateFiles(complete,"face_*.png").Count()==3,"Complete export omitted a face");
+            Require(File.Exists(Path.Combine(source,"123.png"))&&File.Exists(Path.Combine(installed,"face_124.png")),"Original images changed");
+            File.WriteAllBytes(Path.Combine(source,"face_123.png"),png);
+            try{InstalledFaces.Compare(source,installed);throw new Exception("Duplicate source ID accepted");}catch(IOException ex) when(ex.Message.Contains("más de una imagen")){}
         });
         Test("PNG audit distinguishes trailing data from truncation",()=>{
             var png=Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=");
