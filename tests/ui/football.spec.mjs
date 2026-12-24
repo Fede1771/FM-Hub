@@ -47,12 +47,45 @@ test('planificar con roles actuales respeta el estilo elegido sin modificar Mi t
 test('rendimiento conserva cero y compara períodos al registrar cambio',async({page})=>{
   await ready(page,'performance');
   await expect(page.locator('#performance-chart svg')).toBeVisible();
+  await expect(page.locator('#rating-minutes-chart svg')).toBeVisible();
+  await expect(page.locator('#age-minutes-chart svg')).toBeVisible();
+  await expect(page.locator('#content')).toContainText('225 minutos con edad conocida');
+  await expect(page.locator('#content')).toContainText('Faltan al menos 30 informes');
   await expect(page.locator('#content')).toContainText('3/3 informes con xG');
+  await page.locator('#performance-form [name="limit"]').selectOption('5');
+  await page.locator('#performance-form button').click();
+  await expect(page.locator('#rating-minutes-chart svg')).toBeVisible();
   await page.locator('#intervention-form [name="name"]').fill('Prueba táctica');
   await page.locator('#intervention-form [name="date"]').fill('2026-10-08');
   await page.locator('#intervention-form button').click();
   await expect(page.getByRole('heading',{name:/Antes de .*1 partidos/})).toBeVisible();
   await expect(page.getByRole('heading',{name:/Desde .*2 partidos/})).toBeVisible();
+  await page.locator('#performance-form [name="limit"]').selectOption('1');
+  await page.locator('#performance-form button').click();
+  await expect(page.locator('#content')).toContainText('No hay minutos individuales legibles para estos partidos.');
+  await expect(page.locator('#rating-minutes-chart')).toHaveCount(0);
+});
+test('plantilla numerosa muestra notas y cobertura',async({page,request})=>{
+  await request.post('/__test/change',{headers:{'X-FM-App':'1'},data:{dense:true}});
+  await ready(page,'performance');
+  await expect(page.locator('#rating-minutes-chart svg')).toBeVisible();
+  await expect(page.locator('#content')).toContainText('La cobertura mínima de 11 jugadores por partido está completa.');
+  const chart=await page.evaluate(()=>{
+    const option=echarts.getInstanceByDom(document.getElementById('rating-minutes-chart')).getOption();
+    return {points:option.series[0].data.length,small:option.series[0].symbolSize(null,{data:{ratingSample:1}}),
+      large:option.series[0].symbolSize(null,{data:{ratingSample:3}})};
+  });
+  expect(chart.points).toBe(26);
+  expect(chart.large).toBeGreaterThan(chart.small);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width+1);
+});
+test('calendario ilegible deja explícito el límite de los informes',async({page,request})=>{
+  await request.post('/__test/change',{headers:{'X-FM-App':'1'},data:{fixturesUnavailable:true}});
+  await ready(page,'performance');
+  await expect(page.locator('#content')).toContainText('No se pudo leer el calendario de esta partida.');
+  await expect(page.locator('#content')).toContainText('no se pueden vincular con seguridad');
+  await expect(page.locator('#content')).toContainText('Sin partidos filtrados para medir cobertura.');
+  await expect(page.locator('#rating-minutes-chart')).toHaveCount(0);
 });
 test('mercado filtra, guarda columnas y respeta presupuesto conjunto',async({page})=>{
   const errors=[];page.on('pageerror',e=>errors.push(e.message));

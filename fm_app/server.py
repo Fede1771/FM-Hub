@@ -28,6 +28,14 @@ STATIC = ROOT/'web'
 logger = logging.getLogger(__name__)
 
 
+def public_dataset(data):
+    """Strip raw scouting list from transport payloads; backend keeps full dataset in memory."""
+    if data is None:
+        return None
+    scouting = data.get('scouting') or []
+    return {**data, 'scouting': [], 'scouting_count': len(scouting)}
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = 'Touchline/2.0'
 
@@ -67,10 +75,20 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(403, {'error': 'Origen no permitido.'})
         path = self.path.split('?')[0]
         state = self.server.state
+        if self.path == '/api/status?probe=1':
+            return self.reply(200, {'application': 'Touchline', 'restoring': not state._restored.is_set()})
+        if path.startswith('/api/'):
+            state.wait_restored()
         if path == '/api/data':
             with state.lock:
                 data = state.dataset
-            return self.reply(200, data)
+            return self.reply(200, public_dataset(data))
+        if path == '/api/scouting':
+            with state.lock:
+                data = state.dataset
+            if not data:
+                return self.reply(200, {'scouting': [], 'scouting_source': None})
+            return self.reply(200, {'scouting': data.get('scouting') or [], 'scouting_source': data.get('scouting_source')})
         if path == '/api/planning':
             try:
                 with state.lock:
@@ -120,7 +138,7 @@ class Handler(BaseHTTPRequestHandler):
                 job = state.jobs.get(path.rsplit('/',1)[1])
                 job = dict(job) if job else None
             return self.reply(200 if job else 404, job or {'error': 'Importación no encontrada.'})
-        aliases = {'/': 'index.html', '/favicon.ico': 'fmhub.ico', '/app_icon.ico': 'fmhub.ico'}
+        aliases = {'/': 'index.html', '/favicon.ico': 'recursos/fmhub.ico', '/app_icon.ico': 'recursos/fmhub.ico'}
         relative = aliases.get(path, unquote(path).lstrip('/'))
         file = (STATIC/relative).resolve()
         if not file.is_relative_to(STATIC.resolve()) or file.suffix not in ('.html','.js','.css','.ico','.png','.svg','.txt','.json') or not file.is_file():
@@ -153,6 +171,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, {'status': 'closing'})
                 threading.Thread(target=self.server.request_shutdown, daemon=True).start()
                 return
+            state.wait_restored()
             if self.path == '/api/sync/config':
                 if not self.server.watcher:
                     return self.reply(503, {'error': 'Sincronizador no inicializado.'})
@@ -242,7 +261,7 @@ class Handler(BaseHTTPRequestHandler):
                             rows, source = legacy['players'], {'origin': 'manual_link', 'date': None, 'count': len(legacy['players'])}
                         state.dataset = {**data, 'scouting': rows, 'scouting_source': source}
                         state.cache.clear()
-                        value = state.dataset
+                        value = public_dataset(state.dataset)
                     elif params.get('action') == 'record_snapshot':
                         value = state.planning.record(data)
                     elif params.get('action') == 'save_scenario':
@@ -254,7 +273,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, value)
             if self.path == '/api/tactics/refresh':
                 if params.get('dataset_id') != data['id']:
-                    return self.reply(409, {'error':'La partida cambió. Volvé a cargar la táctica.'})
+                    return self.reply(409, {'error':'La partida cambió. Volvé a actualizar la lectura.'})
                 job_id = state.reimport_current(data['id'])
                 if job_id is None:
                     return self.reply(409, {'error':'Ya hay una importación en curso.'})
@@ -283,6 +302,9 @@ class Handler(BaseHTTPRequestHandler):
                 if result is not None:
                     state.cache.move_to_end(key)
             if result is None:
+                if self.path == '/api/analyze' and kwargs.get('primary_slot') == data['default_primary_slot'] and not kwargs.get('prompt') and not kwargs.get('excluded') and not kwargs.get('overrides'):
+                    result = state.load_cached_style(data, kwargs['style'])
+            if result is None:
                 result = (simulate_formation if self.path == '/api/simulate' else analyze)(data, **kwargs)
                 result = dict(result, dataset_id=data['id'])
                 with state.lock:
@@ -307,6 +329,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path != '/api/import':
             return self.reply(404, {'error': 'No encontrado.'})
         state, job_id = self.server.state, None
+        state.wait_restored()
         try:
             length = int(self.headers.get('Content-Length', '0'))
             if not 1000 <= length <= MAX_SAVE:
@@ -339,8 +362,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(400, {'error': str(error)})
 
 
-def create_app_server(port=8765, enable_watcher=True, storage=STORAGE, config_file=None, start_watcher=True):
-    state = AppState(storage)
+def create_app_server(port=8765, enable_watcher=True, storage=STORAGE, config_file=None, start_watcher=True, async_restore=False):
+    state = AppState(storage, async_restore=async_restore)
     try:
         server = ThreadingHTTPServer(('127.0.0.1', port), Handler)
     except Exception:

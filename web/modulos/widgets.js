@@ -1,12 +1,35 @@
 import {esc,number,date} from './format.js';
+import {loadScript} from './vendor-loader.js';
 
-let charts=[],grid=null,gridReady=false,observer=null,owner=null,mountedId=null,mountedCareer=null,mountedLayout=null,extraGrid=null,extraReady=false,extraKey=null;
+let mountToken=0,charts=[],grid=null,gridReady=false,observer=null,owner=null,mountedId=null,mountedCareer=null,mountedLayout=null,extraGrid=null,extraReady=false,extraKey=null;
+function themePalette() {
+  const styles=globalThis.getComputedStyle?getComputedStyle(document.documentElement):null;
+  const read=(name,fallback)=>styles?.getPropertyValue(name)?.trim()||fallback;
+  const accent=read('--accent','#75dba8');
+  return {
+    accent,
+    text:read('--text','#edf4f8'),
+    muted:read('--muted','#adbbc9'),
+    line:read('--line','#314b54'),
+    panel:read('--panel','#11222b'),
+    colors:[accent,'#fbac79','#92b7ff','#c7a4fb'],
+    reduced:Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches),
+  };
+}
+function areaGradient(hex) {
+  if(!globalThis.echarts?.graphic?.LinearGradient)return undefined;
+  return new echarts.graphic.LinearGradient(0,0,0,1,[
+    {offset:0,color:hex+'40'},
+    {offset:1,color:hex+'04'},
+  ]);
+}
 export function gridConfig() {
   if(!grid||!gridReady)return owner?.marketLayout||null;
   return {columns:grid.getColumnLayout(),sorters:grid.getSorters().map(s=>({column:s.field,dir:s.dir})),filters:grid.getFilters(),headers:headerValues(grid)};
 }
 function headerValues(table) {return table.getColumns().map(c=>({field:c.getField(),value:c.getElement().querySelector('.tabulator-header-filter input')?.value||''})).filter(x=>x.value);}
 export function disposeWidgets() {
+  mountToken++;
   if(owner&&gridReady&&owner.data?.id===mountedId&&owner.data?.career_id===mountedCareer&&owner.marketLayout===mountedLayout)owner.marketLayout=gridConfig();
   observer?.disconnect();observer=null;
   for(const c of charts)c.dispose();charts=[];
@@ -16,15 +39,46 @@ export function disposeWidgets() {
 }
 function chart(id,options) {
   const el=document.getElementById(id);if(!el||!globalThis.echarts)return;
+  const theme=themePalette();
   const instance=echarts.init(el,null,{renderer:'svg'});charts.push(instance);
-  instance.setOption({backgroundColor:'transparent',color:['#75dba8','#fbac79','#92b7ff','#c7a4fb'],textStyle:{color:'#d6dfda'},
-    tooltip:{trigger:'axis',renderMode:'richText'},legend:{textStyle:{color:'#c3cec7'}},
-    ...options});
+  instance.setOption({
+    backgroundColor:'transparent',
+    color:theme.colors,
+    animationDuration:theme.reduced?0:320,
+    animationEasing:'cubicOut',
+    textStyle:{color:theme.text,fontFamily:'Segoe UI, Inter, Arial, sans-serif'},
+    tooltip:{
+      trigger:'axis',
+      renderMode:'richText',
+      backgroundColor:'rgba(13, 23, 33, 0.94)',
+      borderColor:theme.line,
+      borderWidth:1,
+      textStyle:{color:theme.text},
+      axisPointer:{type:'line',lineStyle:{color:theme.muted,type:'dashed',width:1}},
+    },
+    legend:{textStyle:{color:theme.muted},itemWidth:12,itemHeight:8},
+    ...options,
+  });
 }
 function line(x,series,extra={}) {
-  return {grid:{left:55,right:20,top:55,bottom:80},xAxis:{type:'category',data:x,axisLabel:{hideOverlap:true}},
-    yAxis:{type:'value',min:0},dataZoom:[{type:'inside'},{type:'slider',height:20,bottom:12}],
-    series:series.map(s=>({type:'line',connectNulls:false,...s})),...extra};
+  const theme=themePalette();
+  const splitLine={lineStyle:{color:'rgba(173, 187, 201, 0.14)',type:'dashed'}};
+  return {
+    grid:{left:55,right:20,top:55,bottom:80},
+    xAxis:{type:'category',data:x,axisLine:{lineStyle:{color:theme.line}},axisLabel:{color:theme.muted,hideOverlap:true}},
+    yAxis:{type:'value',min:0,axisLabel:{color:theme.muted},splitLine},
+    dataZoom:[{type:'inside'},{type:'slider',height:20,bottom:12,borderColor:theme.line,fillerColor:'rgba(174, 240, 209, 0.12)',textStyle:{color:theme.muted}}],
+    series:series.map(s=>({type:'line',smooth:0.28,symbolSize:6,connectNulls:false,...s})),
+    ...extra,
+  };
+}
+function usageScatter(xName,yName,points,yLimits={},xMin=0,weighted=false) {
+  const theme=themePalette();
+  const axis={axisLabel:{color:theme.muted},axisLine:{lineStyle:{color:theme.line}},splitLine:{lineStyle:{color:'rgba(173, 187, 201, 0.14)',type:'dashed'}}};
+  return {tooltip:{trigger:'item'},grid:{left:52,right:18,top:20,bottom:63,containLabel:true},
+    xAxis:{...axis,type:'value',name:xName,nameLocation:'middle',nameGap:32,nameTextStyle:{color:theme.muted},min:xMin},
+    yAxis:{...axis,...yLimits,type:'value',name:yName,nameLocation:'middle',nameGap:38,nameTextStyle:{color:theme.muted}},
+    series:[{type:'scatter',data:points,symbolSize:weighted?(_,params)=>Math.min(22,7+4*Math.sqrt(params.data.ratingSample||1)):10,itemStyle:{color:theme.accent,opacity:0.85}}]};
 }
 const safeText=cell=>{const span=document.createElement('span');span.textContent=cell.getValue()??'—';return span;};
 function supportFilterInput(element) {
@@ -33,15 +87,30 @@ function supportFilterInput(element) {
     if(event.target.closest('.tabulator-header-filter'))event.target.dispatchEvent(new KeyboardEvent('keyup',{bubbles:true,key:'Unidentified'}));
   });
 }
-export function mountWidgets(state) {
+export async function mountWidgets(state) {
+  const token=++mountToken;
   owner=state;
   mountedId=state.data.id;mountedCareer=state.data.career_id;mountedLayout=state.marketLayout;
-  if(['squad','academy','loans','contracts'].includes(state.view)&&globalThis.Tabulator)advancedRoster(state);
+  if(['squad','academy','loans','contracts'].includes(state.view))advancedRoster(state,token);
+  const needsCharts=(state.view==='performance'&&state.performance)||(state.view==='scouting'&&state.marketResult)||(state.view==='comparison'&&state.comparisonResult)||(state.view==='history');
+  const needsMarketGrid=state.view==='scouting'&&state.marketResult&&document.getElementById('market-grid');
+  try {
+    const loads=[];
+    if(needsCharts&&!globalThis.echarts)loads.push(loadScript('/vendor/echarts.min.js'));
+    if(needsMarketGrid&&!globalThis.Tabulator)loads.push(loadScript('/vendor/tabulator.min.js'));
+    if(loads.length)await Promise.all(loads);
+  } catch { return; }
+  if(token!==mountToken||!state.data)return;
+  const theme=themePalette();
   if(state.view==='performance'&&state.performance) {
     const rows=state.performance.matches;
     chart('performance-chart',line(rows.map(r=>`${date(r.date)} · ${r.opponent}`),[
-      {name:'xG a favor',data:rows.map(r=>r.metrics.xg_for)}, {name:'xG rival',data:rows.map(r=>r.metrics.xg_against)},
-      {name:'Goles a favor',data:rows.map(r=>r.goals_for),lineStyle:{type:'dashed'}}],{legend:{data:['xG a favor','xG rival','Goles a favor'],textStyle:{color:'#c3cec7'}}}));
+      {name:'xG a favor',data:rows.map(r=>r.metrics.xg_for),areaStyle:{color:areaGradient(theme.colors[0])}},
+      {name:'xG rival',data:rows.map(r=>r.metrics.xg_against)},
+      {name:'Goles a favor',data:rows.map(r=>r.goals_for),lineStyle:{type:'dashed'}}],{legend:{data:['xG a favor','xG rival','Goles a favor'],top:0,left:0,right:0,type:'scroll',textStyle:{color:theme.muted}}}));
+    const players=state.performance.players||[];
+    chart('rating-minutes-chart',usageScatter('Minutos','Nota media /10',players.filter(p=>p.minutes>0&&p.rating!=null).map(p=>({name:`${p.name} · ${p.rating_sample} notas`,ratingSample:p.rating_sample,value:[p.minutes,p.rating]})),{min:0,max:10},0,true));
+    chart('age-minutes-chart',usageScatter('Edad (años)','Minutos',players.filter(p=>p.minutes>0&&Number.isInteger(p.age)&&p.age>=12&&p.age<=65).map(p=>({name:p.name,value:[p.age,p.minutes]})),{},12));
   }
   if(state.view==='scouting'&&state.marketResult) {
     const rows=state.marketResult.rows;
@@ -59,18 +128,19 @@ export function mountWidgets(state) {
       grid.on('tableBuilt',()=>{gridReady=true;if(config.columns?.length)grid.setColumnLayout(config.columns);});
     }
     const points=rows.filter(r=>r.wage!=null&&r.score!=null).map(r=>({name:r.name,value:[r.wage,r.score]}));
-    chart('market-chart',{tooltip:{trigger:'item',renderMode:'richText'},grid:{left:60,right:20,bottom:65,top:20},
-      xAxis:{type:'value',name:'Salario semanal',nameLocation:'middle',nameGap:35},yAxis:{type:'value',name:'Encaje CP /100',min:0,max:100},
-      dataZoom:[{type:'inside',xAxisIndex:0},{type:'slider',xAxisIndex:0,height:18,bottom:8}],series:[{type:'scatter',data:points,symbolSize:8}]});
+    chart('market-chart',{tooltip:{trigger:'item',renderMode:'richText',backgroundColor:'rgba(13, 23, 33, 0.94)',borderColor:theme.line,textStyle:{color:theme.text}},grid:{left:60,right:20,bottom:65,top:20},
+      xAxis:{type:'value',name:'Salario semanal',nameLocation:'middle',nameGap:35,nameTextStyle:{color:theme.muted},axisLabel:{color:theme.muted},splitLine:{lineStyle:{color:'rgba(173, 187, 201, 0.12)',type:'dashed'}}},
+      yAxis:{type:'value',name:'Encaje CP /100',min:0,max:100,nameTextStyle:{color:theme.muted},axisLabel:{color:theme.muted},splitLine:{lineStyle:{color:'rgba(173, 187, 201, 0.12)',type:'dashed'}}},
+      dataZoom:[{type:'inside',xAxisIndex:0},{type:'slider',xAxisIndex:0,height:18,bottom:8,borderColor:theme.line,fillerColor:'rgba(174, 240, 209, 0.12)',textStyle:{color:theme.muted}}],series:[{type:'scatter',data:points,symbolSize:9,itemStyle:{opacity:0.85}}]});
   }
   if(state.view==='comparison'&&state.comparisonResult) {
     const result=state.comparisonResult;
     const attrs=[...new Set([...result.specs.ip.key_attributes,...result.specs.oop.key_attributes])].slice(0,8);
     const container=document.createElement('section');container.className='panel';container.innerHTML='<h2>Atributos clave del rol</h2><div id="role-radar" class="football-chart" role="img" aria-label="Comparación de atributos visibles"></div>';
     document.querySelector('#content')?.append(container);
-    chart('role-radar',{tooltip:{trigger:'item',renderMode:'richText'},legend:{data:result.players.map(p=>p.name),textStyle:{color:'#c3cec7'}},
-      radar:{indicator:attrs.map(k=>({name:state.data.attributes[k]||k,max:20})),axisName:{color:'#c3cec7'},radius:'60%'},
-      series:[{type:'radar',data:result.players.map(p=>({name:p.name,value:attrs.map(k=>state.byId.get(p.uid)?.attributes[k]??null)}))}]});
+    chart('role-radar',{tooltip:{trigger:'item',renderMode:'richText',backgroundColor:'rgba(13, 23, 33, 0.94)',borderColor:theme.line,textStyle:{color:theme.text}},legend:{data:result.players.map(p=>p.name),textStyle:{color:theme.muted}},
+      radar:{indicator:attrs.map(k=>({name:state.data.attributes[k]||k,max:20})),axisName:{color:theme.muted},radius:'60%',splitLine:{lineStyle:{color:'rgba(173, 187, 201, 0.18)'}},axisLine:{lineStyle:{color:'rgba(173, 187, 201, 0.18)'}},splitArea:{areaStyle:{color:['rgba(17, 34, 43, 0.35)','rgba(10, 20, 28, 0.25)']}}},
+      series:[{type:'radar',areaStyle:{opacity:0.18},lineStyle:{width:2},data:result.players.map(p=>({name:p.name,value:attrs.map(k=>state.byId.get(p.uid)?.attributes[k]??null)}))}]});
   }
   if(state.view==='history') {
     const uid=state.historySelection?.uid??state.data.players[0]?.uid,key=state.historySelection?.attribute||'passing';
@@ -78,13 +148,13 @@ export function mountWidgets(state) {
     if(rows.length) {
       const target=document.querySelector('.history-chart');
       if(target) {const el=document.createElement('div');el.id='attribute-zoom-chart';el.className='football-chart';el.setAttribute('role','img');el.setAttribute('aria-label','Evolución interactiva del atributo');target.after(el);}
-      chart('attribute-zoom-chart',line(rows.map(h=>date(h.date)),[{name:state.data.attributes[key]||key,data:rows.map(h=>h.players.find(p=>p.uid===uid)?.attributes[key]??null)}],{yAxis:{type:'value',min:1,max:20,interval:1}}));
+      chart('attribute-zoom-chart',line(rows.map(h=>date(h.date)),[{name:state.data.attributes[key]||key,data:rows.map(h=>h.players.find(p=>p.uid===uid)?.attributes[key]??null),areaStyle:{color:areaGradient(theme.colors[0])}}],{yAxis:{type:'value',min:1,max:20,interval:1,axisLabel:{color:theme.muted},splitLine:{lineStyle:{color:'rgba(173, 187, 201, 0.14)',type:'dashed'}}}}));
     }
   }
   if(charts.length&&globalThis.ResizeObserver){observer=new ResizeObserver(()=>charts.forEach(c=>c.resize()));charts.forEach(c=>observer.observe(c.getDom()));}
 }
 
-function advancedRoster(state) {
+function advancedRoster(state,token) {
   const section=document.createElement('details');section.className='panel';section.id='advanced-roster';
   section.innerHTML='<summary>Tabla avanzada: filtros, columnas y exportación</summary><p>Filtrá por columna, ordená con Shift y arrastrá los encabezados. La distribución se guarda para esta carrera.</p><div class="column-toggles"></div><div class="advanced-grid"></div><button class="button" type="button">Exportar esta tabla en CSV</button>';
   document.querySelector('#content .page-heading')?.after(section);
@@ -97,8 +167,10 @@ function advancedRoster(state) {
   const fields=[['name','Jugador',190],['age','Edad',90],['group','Grupo',150],['positions','Puestos',120],['score','Encaje CP',115],['condition','Condición %',120],['sharpness','Ritmo %',110],['wage','Salario semanal',150],['end','Fin de contrato',145],['days','Días restantes',135],['value','Valor',140]];
   extraKey=`touchline:grid:${state.data.career_id}:${state.view}`;
   let config={};try{config=JSON.parse(localStorage.getItem(extraKey)||'{}');}catch{}
-  section.addEventListener('toggle',()=>{
+  section.addEventListener('toggle',async()=>{
     if(!section.open||extraGrid)return;
+    if(!globalThis.Tabulator){try{await loadScript('/vendor/tabulator.min.js');}catch{return;}}
+    if(token!==mountToken||!section.isConnected||extraGrid)return;
     extraGrid=new Tabulator(section.querySelector('.advanced-grid'),{data:rows,index:'uid',height:420,layout:'fitDataFill',movableColumns:true,
       pagination:true,paginationSize:25,columnDefaults:{headerFilter:'input',headerFilterPlaceholder:'Filtrar…',formatter:safeText},
       initialSort:config.sorters||[],initialFilter:config.filters||[],initialHeaderFilter:config.headers||[],columns:fields.map(([field,title,width])=>({field,title,width,

@@ -94,10 +94,10 @@ public partial class MainWindow
                 await Until(()=>tool.IsLoaded);tool.UpdateLayout();
                 Require(tool.TryFindResource(typeof(Button)) is Style,"Tool lost the native button theme");
                 var photo=Children<TextBox>(tool).Single(c=>System.Windows.Automation.AutomationProperties.GetAutomationId(c)=="PortraitPhoto");photo.Text=Path.Combine(output,"synthetic-pack","9001.png");
-                Children<CheckBox>(tool).Single(c=>c.Content?.ToString()?.StartsWith("Detectar")==true).IsChecked=false;
+                Children<CheckBox>(tool).Single(c=>c.IsVisible&&c.Content?.ToString()?.StartsWith("Detectar")==true).IsChecked=false;
                 var save=Children<Button>(tool).Single(b=>b.Content?.ToString()=="Guardar retrato PNG…");Require(!save.IsEnabled,"Save enabled without preview");
                 Children<Button>(tool).Single(b=>b.Content?.ToString()=="Preparar vista previa").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                await Until(()=>save.IsEnabled,90);Require(Children<Image>(tool).Single().Source is BitmapSource,"Portrait preview missing");CaptureTool(tool,"suite-portrait-tool.png");
+                await Until(()=>save.IsEnabled,90);Require(Children<Image>(tool).Single(img=>System.Windows.Automation.AutomationProperties.GetAutomationId(img)=="PortraitPreview").Source is BitmapSource,"Portrait preview missing");CaptureTool(tool,"suite-portrait-tool.png");
                 tool.Width=720;tool.Height=540;await Task.Delay(100);Require(Children<ScrollViewer>(tool).First().ScrollableHeight>0,"Compact portrait workflow is not scrollable");
             } finally {tool.Close();}
         });
@@ -108,12 +108,12 @@ public partial class MainWindow
                 Require(tool.TryFindResource(typeof(DataGrid)) is Style,"Batch grid lost its theme");
                 var p1=Path.Combine(output,"synthetic-pack","9001.png");var p2=Path.Combine(output,"synthetic-pack","9002.png");
                 window._batchLoader!([p1,p2]);
-                Children<CheckBox>(tool).Single(c=>c.Content?.ToString()?.StartsWith("Detectar")==true).IsChecked=false;
+                Children<CheckBox>(tool).Single(c=>c.IsVisible&&c.Content?.ToString()?.StartsWith("Detectar")==true).IsChecked=false;
                 var export=Children<Button>(tool).Single(b=>b.Content?.ToString()=="Exportar pack de retratos…");Require(!export.IsEnabled,"Batch export enabled before processing");
                 Children<Button>(tool).Single(b=>b.Content?.ToString()=="Procesar lote").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 await Until(()=>export.IsEnabled,90);
                 var grid=Children<DataGrid>(tool).Single();Require(grid.Items.Count==2,"Batch grid missing processed rows");
-                grid.SelectedIndex=0;await Until(()=>Children<Image>(tool).Single().Source is BitmapSource,10);
+                grid.SelectedIndex=0;await Until(()=>Children<Image>(tool).Single(img=>System.Windows.Automation.AutomationProperties.GetAutomationId(img)=="BatchPortraitPreview").Source is BitmapSource,10);
             } finally {tool.Close();}
         });
         await Check("Merge tool compares synthetic packs with a themed virtualized conflict table",async()=>{

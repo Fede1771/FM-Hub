@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <img src="web/fmhub.png" alt="Icono de FM Hub" width="96"/>
+  <img src="web/recursos/fmhub.png" alt="Icono de FM Hub" width="96"/>
 </p>
 
 <p align="center">

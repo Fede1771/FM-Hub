@@ -36,7 +36,7 @@ for(const kind of ['match','market']) {
     await expect.poll(()=>oldNotice.evaluate(node=>node.isConnected)).toBe(false);
     await expect(page.getByRole('alert')).toBeFocused();
     if(kind==='match'){expect(bodies[0].required).toEqual([3]);await expect(page.locator(form+' [name="required"]')).toHaveValues(['3']);}
-    await page.screenshot({path:`build/planning-timeout-${kind}-${info.project.name}.png`,fullPage:true});
+    await page.screenshot({path:info.outputPath(`planning-timeout-${kind}.png`),fullPage:true});
     await page.getByRole('button',{name:'Reintentar con 30 segundos',exact:true}).click();
     if(kind==='match')await expect(page.getByRole('heading',{name:'Reparto de titularidades'})).toBeVisible();
     else await expect(page.locator('#content')).toContainText('Mejora del once');

@@ -22,7 +22,7 @@ test('Fluent Icons cargan geometría y conservan nombres accesibles', async ({pa
   await expect(page.getByRole('button',{name:'Importar partida', exact:true})).toHaveAccessibleName('Importar partida');
   expect(errors).toEqual([]);
   if (testInfo.project.name==='mobile') await sidebar.getByRole('button',{name:'Cerrar navegación',exact:true}).click();
-  await page.screenshot({path:`build/fluent-${testInfo.project.name}.png`, fullPage:true});
+  await page.screenshot({path:testInfo.outputPath('fluent.png'), fullPage:true});
 });
 
 test('cargar táctica guardada reemplaza una revisión anterior en curso', async ({page}) => {

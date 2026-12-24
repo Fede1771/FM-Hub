@@ -3,6 +3,7 @@ import fs from 'node:fs';
 const python=process.env.PYTHON_BIN||(process.platform==='win32'&&fs.existsSync('.venv/Scripts/python.exe')?'.venv/Scripts/python.exe':'python');
 export default defineConfig({
   testDir:'./tests/ui',fullyParallel:false,workers:1,timeout:30000,
+  globalTeardown:'./tests/ui/stop-browser-host.mjs',
   expect:{timeout:10000},reporter:[['list'],['html',{open:'never'}]],
   use:{baseURL:'http://127.0.0.1:9878',trace:'retain-on-failure',screenshot:'only-on-failure',
     launchOptions:process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{}},

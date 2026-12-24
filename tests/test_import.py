@@ -66,7 +66,7 @@ class ImportTests(unittest.TestCase):
             self.assertIs(state.dataset,previous);self.assertEqual(state.jobs['c'*32]['status'],'error')
             self.assertFalse((state.storage/'current.json').exists())
 
-    def test_tactic_upgrade_reuses_current_snapshot_and_preserves_original_import(self):
+    def test_reader_upgrade_reuses_current_snapshot_and_preserves_original_import(self):
         with TemporaryDirectory() as tmp:
             root=Path(tmp)/'imports';old=root/('f'*32)
             write_snapshot(old/'output');fake_save(old/'save.fm')
@@ -172,3 +172,22 @@ class ImportTests(unittest.TestCase):
             state=AppState(root);self.addCleanup(state.close)
             self.assertIsNotNone(state.dataset)
             self.assertEqual(len(state.cache),4)
+
+    def test_progressive_style_cache_and_public_dataset(self):
+        from fm_app.server import public_dataset
+        with TemporaryDirectory() as tmp:
+            state=self.state(tmp);job='a'*32;folder=state.store.folder(job)
+            write_snapshot(folder/'output')
+            with patch.object(state,'_extract'):
+                state.import_save(job,folder/'save.fm',folder)
+            self.assertTrue((folder/'output/analysis_meta.json').is_file())
+            for style in STYLES:
+                self.assertTrue((folder/'output/analysis_styles'/f'{style}.json').is_file())
+            slim=public_dataset(state.dataset)
+            self.assertEqual(slim['scouting'],[])
+            self.assertEqual(slim['scouting_count'],len(state.dataset['scouting']))
+            prog=AppState(state.storage,async_restore=True);self.addCleanup(prog.close)
+            self.assertTrue(prog.wait_restored(timeout=10))
+            self.assertIsNotNone(prog.dataset)
+            self.assertEqual(prog.dataset['id'],state.dataset['id'])
+            self.assertTrue(any(k[1]==next(iter(STYLES)) for k in prog.cache))

@@ -24,17 +24,27 @@ public partial class MainWindow
     private readonly AnalyzerService _analyzerService = new();
     private readonly CancellationTokenSource _hostLifetime = new();
     private Task? _analyzerLoading;
+    private Task<CoreWebView2Environment>? _webViewEnvTask;
     private bool _suiteCanClose;
     private bool _suiteClosing;
     internal bool AnalyzerActive => _analyzerSurface?.Visibility == Visibility.Visible;
+
+    private Task<CoreWebView2Environment> GetWebViewEnvironmentAsync()
+    {
+        if (_webViewEnvTask is { IsFaulted: false, IsCanceled: false } existing) return existing;
+        var task = CoreWebView2Environment.CreateAsync(null, Path.Combine(AnalyzerService.DataDirectory, "suite-webview"));
+        _webViewEnvTask = task;
+        _ = task.ContinueWith(t => { if (ReferenceEquals(_webViewEnvTask, t)) _webViewEnvTask = null; },
+            CancellationToken.None, TaskContinuationOptions.NotOnRanToCompletion | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+        return task;
+    }
 
     internal void EnableSuite(bool configFirst = false)
     {
         Title = "FMHub";
         Width = 1360; Height = 920; MinWidth = 720; MinHeight = 640;
-        var icon = Path.Combine(AppContext.BaseDirectory, "fmhub.ico");
-        if (File.Exists(icon)) Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri(icon));
         _configSurface = (FrameworkElement)Content;
+        StandaloneBrand.Visibility = Visibility.Collapsed;
         Content = null;
         var host = new Grid();
         host.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -88,7 +98,19 @@ public partial class MainWindow
             if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.D2) { _configTab.IsChecked = true; e.Handled = true; }
         };
         Loaded += (_, _) => { if (AnalyzerActive) _analyzerLoading = EnsureAnalyzerAsync(); };
-        if (configFirst) _configTab.IsChecked = true; else _analyzerTab.IsChecked = true;
+        if (configFirst) _configTab.IsChecked = true;
+        else
+        {
+            _analyzerTab.IsChecked = true;
+            try
+            {
+                CoreWebView2Environment.GetAvailableBrowserVersionString();
+                var serverTask = _analyzerService.StartAsync(_hostLifetime.Token);
+                _ = serverTask.ContinueWith(static t => _ = t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+                _ = GetWebViewEnvironmentAsync();
+            }
+            catch (WebView2RuntimeNotFoundException) { }
+        }
     }
 
     internal void SelectModule(bool analyzer)
@@ -125,13 +147,16 @@ public partial class MainWindow
         {
             // Check the runtime before starting a potentially expensive save restore.
             CoreWebView2Environment.GetAvailableBrowserVersionString();
-            var uri = await _analyzerService.StartAsync(_hostLifetime.Token);
-            if (_hostLifetime.IsCancellationRequested) return;
+            var serverTask = _analyzerService.StartAsync(_hostLifetime.Token);
+            var envTask = GetWebViewEnvironmentAsync();
             if (_analyzer is not null) { _analyzerSurface.Children.Remove(_analyzer); _analyzer.Dispose(); }
             _analyzer = new WebView2 { DefaultBackgroundColor = System.Drawing.Color.FromArgb(13, 19, 28) };
             _analyzerSurface.Children.Insert(0, _analyzer);
-            var environment = await CoreWebView2Environment.CreateAsync(null, Path.Combine(AnalyzerService.DataDirectory, "suite-webview"));
-            await _analyzer.EnsureCoreWebView2Async(environment);
+            var environment = await envTask;
+            if (_hostLifetime.IsCancellationRequested) return;
+            var webViewInitTask = _analyzer.EnsureCoreWebView2Async(environment);
+            await Task.WhenAll(serverTask, webViewInitTask);
+            var uri = await serverTask;
             if (_hostLifetime.IsCancellationRequested) return;
             _analyzer.CoreWebView2.Settings.AreDevToolsEnabled = false;
             _analyzer.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;

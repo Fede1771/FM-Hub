@@ -20,8 +20,13 @@ def football_dataset():
             for team, xg, shots in ((110,1.5+i*.2,14),(200+i,0 if i==0 else .7,5)):
                 stats.append({**f,'team_id':team,'expected_goals':xg,'shots':shots,
                               'possession_percent':60 if team==110 else 40,'passes_attempted':500,'passes_completed':450})
+    player_matches=[
+        {'player_uid':1,'competition_id':100,'date':'2026-10-01','opponent_team_id':200,'has_stats':True,'minutes':90,'rating':7.5,'goals':1,'assists':0},
+        {'player_uid':1,'competition_id':100,'date':'2026-10-08','opponent_team_id':201,'has_stats':True,'minutes':90,'rating':7.2,'goals':0,'assists':1},
+        {'player_uid':2,'competition_id':100,'date':'2026-10-01','opponent_team_id':200,'has_stats':True,'minutes':45,'rating':6.8,'goals':0,'assists':0},
+    ]
     data['football']={'available':True,'reader_version':'test','club_uid':11,'fixtures':fixtures,'team_stats':stats,
-                      'injuries':[],'suspensions':[],'player_matches':[],'readers':{}}
+                      'injuries':[],'suspensions':[],'player_matches':player_matches,'readers':{}}
     scouts=[]
     for i,position in enumerate(('mc','dc','stc','dm','aml','amr')):
         p=player(900+i,position,value=19)

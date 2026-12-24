@@ -1,5 +1,6 @@
-import { GIFEncoder, quantize, applyPalette } from './vendor/gifenc.esm.js';
+import { GIFEncoder, quantize, applyPalette } from '../vendor/gifenc.esm.js';
 import { esc, number } from './format.js';
+import { loadScript } from './vendor-loader.js';
 
 const PITCH_WIDTH = 520;
 const PITCH_HEIGHT = 650;
@@ -111,6 +112,7 @@ export function animatePitchPhaseTransition(previousCoords, nextRoot, durationMs
   if (typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function') return;
 
   const targets = [];
+  if (!window.Ola) loadScript('/vendor/ola.min.js').catch(() => {});
   nextRoot.querySelectorAll('.pitch .pitch-player').forEach(el => {
     const key = tokenKey(el);
     const from = key ? previousCoords.get(key) : null;
@@ -244,8 +246,17 @@ function downloadDataUrl(dataUrl, filename) {
   a.remove();
 }
 
-export function openTacticalBoard(tactic, initialPhase, byId, showDialog) {
+export async function openTacticalBoard(tactic, initialPhase, byId, showDialog) {
   if (!tactic || !Array.isArray(tactic.lineup) || !tactic.lineup.length) return;
+  try {
+    await Promise.all([
+      window.Konva ? null : loadScript('/vendor/konva.min.js'),
+      window.Ola ? null : loadScript('/vendor/ola.min.js'),
+    ]);
+  } catch {
+    showDialog('<h2 id="dialog-title">Pizarra no disponible</h2><p class="muted">No se pudo cargar el motor gráfico local (Konva).</p>');
+    return;
+  }
   const Konva = window.Konva;
   if (!Konva) {
     showDialog('<h2 id="dialog-title">Pizarra no disponible</h2><p class="muted">No se pudo cargar el motor gráfico local (Konva).</p>');

@@ -17,13 +17,13 @@
 | `fm_app/recommendations.py` | Puntuación, asignación global, constructor compartido, cobertura y desarrollo |
 | `fm_app/fm26.py` | Catálogo de roles, localización e instrucciones |
 | `fm_app/instruction_rules.py` | Compatibilidad de desdobles y correspondencia entre contexto actual y evidencia de instrucciones |
-| `web/api.js` | HTTP con timeout/cancelación y control de respuestas anteriores |
-| `web/session.js` | Preferencias, reconciliación de jugadores/grupos y filtros |
-| `web/instruction-context.js` | Correspondencia de puesto, costado y ámbito en el editor individual |
-| `web/views.js`, `web/tactics-view.js` | Presentación del club y de las propuestas tácticas |
-| `web/planning.js`, `web/planning-view.js` | Flujos y presentación de escenarios, comparación y evolución |
-| `web/style.css` | Importaciones ordenadas de estilos por componente; refinamientos en `planning.css` |
-| `web/app.js` | Eventos, navegación y coordinación de actualizaciones |
+| `web/modulos/api.js` | HTTP con timeout/cancelación y control de respuestas anteriores |
+| `web/modulos/session.js` | Preferencias, reconciliación de jugadores/grupos y filtros |
+| `web/modulos/instruction-context.js` | Correspondencia de puesto, costado y ámbito en el editor individual |
+| `web/modulos/views.js`, `web/modulos/tactics-view.js` | Presentación del club y de las propuestas tácticas |
+| `web/modulos/planning.js`, `web/modulos/planning-view.js` | Flujos y presentación de escenarios, comparación y evolución |
+| `web/estilos/style.css` | Importaciones ordenadas de estilos por componente; refinamientos en `planning.css` |
+| `web/modulos/app.js` | Eventos, navegación y coordinación de actualizaciones |
 
 ## Invariantes
 

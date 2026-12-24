@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Script de compilación y empaquetado portable para FM Hub.
 
@@ -49,6 +49,7 @@ dotnet publish $projectPath `
     -r win-x64 `
     --self-contained true `
     -p:PublishSingleFile=true `
+    -p:PublishReadyToRun=true `
     -p:IncludeNativeLibrariesForSelfExtract=false `
     -p:EnableCompressionInSingleFile=true `
     -o $portableDir
@@ -66,7 +67,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $backendDir 'TouchlineBackend.exe'))
 $backendTarget = Join-Path $portableDir 'analyzer'
 New-Item -ItemType Directory -Path $backendTarget -Force | Out-Null
 Get-ChildItem -LiteralPath $backendDir -Force | Copy-Item -Destination $backendTarget -Recurse -Force
-Copy-Item -LiteralPath (Join-Path $suiteRoot 'web\fmhub.ico') -Destination (Join-Path $portableDir 'fmhub.ico') -Force
+Copy-Item -LiteralPath (Join-Path $suiteRoot 'web\recursos/fmhub.ico') -Destination (Join-Path $portableDir 'fmhub.ico') -Force
 
 Write-Host "`nAplicación portable generada en:" -ForegroundColor Green
 Write-Host "  $portableDir" -ForegroundColor White

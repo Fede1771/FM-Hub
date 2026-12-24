@@ -11,3 +11,9 @@ Resumen y planificación a 1440 y 420 px. Probá cambios de color del club y tec
 [Integración del 17 de diciembre](visits/2026-12-17-quality.md) · `./review-quality.ps1`.
 
 [Revisión de Impeccable y pruebas posteriores](visits/2026-12-17-impeccable.md)
+
+[Uso de plantilla en Rendimiento · 24 de diciembre](visits/2026-12-24-0112-rendimiento.md). Se añadieron gráficos de nota/minutos y edad/minutos, con resúmenes limitados a informes legibles. La pantalla se revisó a 1440 y 420 px con tema de club claro.
+
+[Cierre de hallazgos de Rendimiento · 24 de diciembre](visits/2026-12-24-0130-cierre-rendimiento.md). Se corrigieron la leyenda móvil, el objetivo del checkbox y la explicación de cobertura y muestra; se probó una partida real y una plantilla sintética numerosa.
+
+[Compatibilidad de partidas · 24 de diciembre](visits/2026-12-24-0200-compatibilidad-partidas.md). Se actualizó el lector y se verificaron cuatro partidas FM27 de dos builds con extracción completa, calendario e informes vinculados.

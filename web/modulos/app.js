@@ -176,7 +176,7 @@ async function refresh() {
   }
 }
 
-async function loadDataset(provided) {
+async function loadDataset(provided, providedPrefs) {
   const version=++loadVersion;
   gate.invalidate();
   const data=provided===undefined?await api('/api/data'):provided;
@@ -190,7 +190,8 @@ async function loadDataset(provided) {
   }
   let saved=sameCareer?state.prefs:null;
   if(!saved) {
-    try {saved=await api('/api/preferences');} catch {}
+    if(providedPrefs!==undefined) saved=providedPrefs;
+    else { try {saved=await api('/api/preferences');} catch {} }
     if(!saved) {try {saved=JSON.parse(localStorage.getItem(preferenceKey(data))||localStorage.getItem('touchline:'+data.id)||'null');}catch{}}
   }
   if(version!==loadVersion) return;
@@ -626,12 +627,12 @@ window.addEventListener('beforeunload',()=>{stopped=true;gate.invalidate();appea
 async function bootstrap() {
   try {
     state.error='';
-    const [status,data]=await Promise.all([api('/api/status'),api('/api/data')]);
+    const [status,data,savedPrefs]=await Promise.all([api('/api/status'),api('/api/data'),api('/api/preferences').catch(()=>null)]);
     state.sync=status.sync;
     if(status.active_job){trackedJob=status.active_job.job_id;state.uploadBusy=true;state.job=status.active_job;}
     else if(status.last_job)handledJobs.add(status.last_job.job_id);
     state.view=navigation[location.hash.slice(1)]?location.hash.slice(1):location.hash==='#simulator'?'tactics':'overview';
-    await loadDataset(data);
+    await loadDataset(data,savedPrefs);
     if(status.restore_error)toast(status.restore_error,true);
   } catch(error) {state.error=error.message;render();}
 }

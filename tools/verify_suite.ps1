@@ -3,7 +3,7 @@ param([string]$Executable, [string]$OutputDirectory)
 $ErrorActionPreference = 'Stop'
 $appRoot = Split-Path $PSScriptRoot
 if (-not $Executable) { $Executable = Join-Path $appRoot 'dist\FMHub\FMHub.exe' }
-if (-not $OutputDirectory) { $OutputDirectory = Join-Path $appRoot ('build\suite-packaged-test-' + (Get-Date -Format 'yyyyMMdd-HHmmss')) }
+if (-not $OutputDirectory) { $OutputDirectory = Join-Path $appRoot ('build\verification\suite-packaged-test-' + (Get-Date -Format 'yyyyMMdd-HHmmss')) }
 $OutputDirectory = [IO.Path]::GetFullPath($OutputDirectory)
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
 $previousData = $env:TOUCHLINE_DATA_DIR

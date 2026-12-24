@@ -41,13 +41,13 @@ def build_pyinstaller():
         '--onedir',
         '--windowed',
         '--exclude-module', 'pyinstrument',
+        '--exclude-module', 'webview',
+        '--exclude-module', 'pythonnet',
+        '--exclude-module', 'clr_loader',
         '--name', 'TouchlineBackend',
-        '--icon', str(ROOT / 'web/fmhub.ico'),
+        '--icon', str(ROOT / 'web/recursos/fmhub.ico'),
         '--add-data', f"{ROOT / 'web'};web",
         '--add-data', f"{ROOT / 'fm_app/data'};fm_app/data",
-        '--collect-all', 'webview',
-        '--collect-all', 'pythonnet',
-        '--collect-all', 'clr_loader',
         '--collect-all', 'fmsave',
         '--collect-all', 'ortools',
         '--collect-all', 'onnxruntime',
@@ -69,10 +69,10 @@ def build_native():
            'DOTNET_GENERATE_ASPNET_CERTIFICATE': 'false'}
     subprocess.run(['dotnet', 'publish', str(ROOT / 'desktop/src/FmGraphicsStudio.csproj'),
                     '-c', 'Release', '-r', 'win-x64', '--self-contained', 'true',
-                    '-p:PublishSingleFile=false', '-o', str(output)], cwd=ROOT, env=env, check=True)
-    subprocess.run(['dotnet','publish',str(ROOT/'scanner/FMHub.Scanner.csproj'),'-c','Release','-r','win-x64','--self-contained','true','-o',str(output/'scanner')],cwd=ROOT,env=env,check=True)
+                    '-p:PublishSingleFile=false', '-p:PublishReadyToRun=true', '-o', str(output)], cwd=ROOT, env=env, check=True)
+    subprocess.run(['dotnet','publish',str(ROOT/'scanner/FMHub.Scanner.csproj'),'-c','Release','-r','win-x64','--self-contained','true','-p:PublishReadyToRun=true','-o',str(output/'scanner')],cwd=ROOT,env=env,check=True)
     shutil.copytree(ROOT / 'dist/TouchlineBackend', output / 'analyzer', dirs_exist_ok=True)
-    shutil.copy2(ROOT / 'web/fmhub.ico', output / 'fmhub.ico')
+    shutil.copy2(ROOT / 'web/recursos/fmhub.ico', output / 'fmhub.ico')
     legal = output / 'Legal'
     legal.mkdir(exist_ok=True)
     for source in (ROOT / 'desktop/docs/Legal').glob('*'):
@@ -171,8 +171,8 @@ def generate_wix_source(dist_dir: Path, out_wxs: Path, icon_path: Path, license_
     <MediaTemplate EmbedCab="yes" />
     <WixVariable Id="WixUILicenseRtf" Value="{posix_license}" />
 
-    <Icon Id="AppIcon" SourceFile="{posix_icon}" />
-    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+    <Icon Id="AppIcon.ico" SourceFile="{posix_icon}" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon.ico" />
     <Property Id="ARPHELPLINK" Value="https://github.com/Fede1771/FM-Hub" />
     <Property Id="WEBVIEW_USER">
       <RegistrySearch Id="WebViewUser" Root="HKCU" Key="Software\\Microsoft\\EdgeUpdate\\Clients\\{{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}}" Name="pv" Type="raw" Bitness="always32" />
@@ -205,13 +205,17 @@ def generate_wix_source(dist_dir: Path, out_wxs: Path, icon_path: Path, license_
                 Name="FM Hub"
                 Target="[!TouchlineExe]"
                 WorkingDirectory="INSTALLFOLDER"
-                Icon="AppIcon" />
+                Icon="AppIcon.ico">
+        <ShortcutProperty Key="System.AppUserModel.ID" Value="FMHub.Desktop" />
+      </Shortcut>
       <Shortcut Id="StartMenuShortcut"
                 Directory="AppProgramMenuFolder"
                 Name="FM Hub"
                 Target="[!TouchlineExe]"
                 WorkingDirectory="INSTALLFOLDER"
-                Icon="AppIcon" />
+                Icon="AppIcon.ico">
+        <ShortcutProperty Key="System.AppUserModel.ID" Value="FMHub.Desktop" />
+      </Shortcut>
       <RemoveFolder Id="CleanAppProgramMenuFolder" Directory="AppProgramMenuFolder" On="uninstall" />
       <RegistryValue Root="HKCU" Key="Software\\Touchline\\Install" Name="Installed" Type="integer" Value="1" KeyPath="yes" />
     </Component>
@@ -264,7 +268,7 @@ def main():
         build_native()
 
     wxs_path = ROOT / 'dist' / 'FMHub.wxs'
-    icon_path = ROOT / 'web' / 'fmhub.ico'
+    icon_path = ROOT / 'web' / 'recursos' / 'fmhub.ico'
     license_path = ROOT / 'tools' / 'license.rtf'
     msi_path = ROOT / 'dist' / 'FMHub-Setup.msi'
 

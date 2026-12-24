@@ -12,6 +12,8 @@ using System.Windows.Media.Imaging;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using System.Windows.Threading;
+using System.Runtime.InteropServices;
+using System.Windows.Interop;
 using Microsoft.Win32;
 
 namespace FmGraphicsStudio;
@@ -52,13 +54,103 @@ public partial class MainWindow : Window
 
     public Preset CurrentPreset => _currentPreset;
 
+    private IntPtr _bigIconHandle;
+    private IntPtr _smallIconHandle;
+
+    private const int WmSetIcon = 0x0080;
+    private const int IconSmall = 0;
+    private const int IconBig = 1;
+    private const uint ImageIcon = 1;
+    private const uint LrDefaultColor = 0x0000;
+    private const int SmCxIcon = 11;
+    private const int SmCyIcon = 12;
+    private const int SmCxSmIcon = 49;
+    private const int SmCySmIcon = 50;
+    private const int IdiApplication = 32512;
+
+    [DllImport("user32.dll", CharSet = CharSet.Auto)]
+    private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern IntPtr LoadImage(IntPtr hInst, IntPtr lpszName, uint uType, int cxDesired, int cyDesired, uint fuLoad);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr GetModuleHandle(string? lpModuleName);
+
+    [DllImport("user32.dll")]
+    private static extern int GetSystemMetrics(int nIndex);
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern uint ExtractIconEx(string lpszFile, int nIconIndex, IntPtr[]? phiconLarge, IntPtr[]? phiconSmall, uint nIcons);
+
+    [DllImport("user32.dll")]
+    private static extern bool DestroyIcon(IntPtr hIcon);
+
+    private void ApplyWindowIcon()
+    {
+        try
+        {
+            Icon = BitmapFrame.Create(
+                new Uri("pack://application:,,,/Assets/fmhub.ico"),
+                BitmapCreateOptions.PreservePixelFormat,
+                BitmapCacheOption.OnLoad);
+        }
+        catch
+        {
+            var fallback = Path.Combine(AppContext.BaseDirectory, "fmhub.ico");
+            if (File.Exists(fallback))
+            {
+                Icon = BitmapFrame.Create(
+                    new Uri(fallback),
+                    BitmapCreateOptions.PreservePixelFormat,
+                    BitmapCacheOption.OnLoad);
+            }
+        }
+
+        SourceInitialized += (_, _) =>
+        {
+            if (!OperatingSystem.IsWindows()) return;
+            var hwnd = new WindowInteropHelper(this).Handle;
+            if (hwnd == IntPtr.Zero) return;
+
+            ReleaseNativeIcons();
+            var hModule = GetModuleHandle(null);
+            _bigIconHandle = LoadImage(hModule, new IntPtr(IdiApplication), ImageIcon, GetSystemMetrics(SmCxIcon), GetSystemMetrics(SmCyIcon), LrDefaultColor);
+            _smallIconHandle = LoadImage(hModule, new IntPtr(IdiApplication), ImageIcon, GetSystemMetrics(SmCxSmIcon), GetSystemMetrics(SmCySmIcon), LrDefaultColor);
+
+            if ((_bigIconHandle == IntPtr.Zero || _smallIconHandle == IntPtr.Zero) && Environment.ProcessPath is { Length: > 0 } exePath)
+            {
+                var large = new IntPtr[1];
+                var small = new IntPtr[1];
+                if (ExtractIconEx(exePath, 0, large, small, 1) > 0)
+                {
+                    if (_bigIconHandle == IntPtr.Zero) _bigIconHandle = large[0];
+                    else if (large[0] != IntPtr.Zero) DestroyIcon(large[0]);
+
+                    if (_smallIconHandle == IntPtr.Zero) _smallIconHandle = small[0];
+                    else if (small[0] != IntPtr.Zero) DestroyIcon(small[0]);
+                }
+            }
+
+            if (_bigIconHandle != IntPtr.Zero) SendMessage(hwnd, WmSetIcon, new IntPtr(IconBig), _bigIconHandle);
+            if (_smallIconHandle != IntPtr.Zero) SendMessage(hwnd, WmSetIcon, new IntPtr(IconSmall), _smallIconHandle);
+        };
+    }
+
+    private void ReleaseNativeIcons()
+    {
+        if (_bigIconHandle != IntPtr.Zero) { DestroyIcon(_bigIconHandle); _bigIconHandle = IntPtr.Zero; }
+        if (_smallIconHandle != IntPtr.Zero) { DestroyIcon(_smallIconHandle); _smallIconHandle = IntPtr.Zero; }
+    }
+
     public MainWindow()
     {
         InitializeComponent();
         Title = "FMHub";
+        ApplyWindowIcon();
         _initialized = true;
         RowsGrid.ItemsSource = _pageRows;
-        Closed += (_, _) => { _closed = true; _scan?.Cancel(); _summary?.Cancel(); _operation?.Cancel(); _previewRequest?.Cancel(); };
+        Closed += (_, _) => { _closed = true; _scan?.Cancel(); _summary?.Cancel(); _operation?.Cancel(); _previewRequest?.Cancel(); ReleaseNativeIcons(); };
 
         UpdatePresetSelection(showStatus: false);
         UpdateFilterBadgeVisuals();
@@ -118,6 +210,7 @@ public partial class MainWindow : Window
         StatusLabel.Text = text;
         StatusLabel.ToolTip = text;
         StatusLabel.Foreground = ThemeBrush(error ? "WarningBrush" : "Muted");
+        StatusLabel.Visibility = string.IsNullOrWhiteSpace(text) ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void Tools_Click(object sender, RoutedEventArgs e)
@@ -754,6 +847,7 @@ public partial class MainWindow : Window
     private void Rows_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         UpdateImage();
+        UpdatePreviewVisibility();
     }
 
     private void RowsGrid_KeyDown(object sender, KeyEventArgs e)

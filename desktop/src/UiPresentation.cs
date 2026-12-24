@@ -17,12 +17,35 @@ public partial class MainWindow
     {
         if (!_initialized) return;
         var working = _busy || _saving;
+        var hasFolder = _root is not null;
+        var hasRows = _rows.Count > 0;
+        var hasRuleMismatch = hasFolder && hasRows && _rows.Any(r => r.Preset.Key != _currentPreset.Key);
         if (working) GenerateButton.IsEnabled = false;
-        ApplyAllButton.IsEnabled = _root is not null && _rows.Count > 0 && !working && !_updating;
+        FolderBar.Visibility = hasFolder ? Visibility.Visible : Visibility.Collapsed;
+        FilterToolbar.Visibility = hasFolder && hasRows ? Visibility.Visible : Visibility.Collapsed;
+        PagerBar.Visibility = hasFolder && hasRows ? Visibility.Visible : Visibility.Collapsed;
+        GenerationOptionsExpander.Visibility = hasFolder ? Visibility.Visible : Visibility.Collapsed;
+        FooterBar.Visibility = hasFolder || working ? Visibility.Visible : Visibility.Collapsed;
+        EmptyStateFm26Action.Visibility = !hasFolder ? Visibility.Visible : Visibility.Collapsed;
+        OpenPackFolderMenuItem.IsEnabled = hasFolder;
+        OpenXmlMenuItem.IsEnabled = hasFolder;
+        PreviewXmlMenuItem.IsEnabled = hasFolder;
+        ApplyAllButton.IsEnabled = hasFolder && hasRows && !working && !_updating;
+        ApplyAllButton.Visibility = hasRuleMismatch ? Visibility.Visible : Visibility.Collapsed;
         ApplyAllButton.ToolTip = $"Aplicar {_currentPreset.Name} a las {_rows.Count:N0} imágenes del pack, incluidas las excluidas. No guarda el XML.";
-        RuleScopeText.Text = $"Regla elegida: {_currentPreset.Name}. " + (_root is null
-            ? "Se usará para las imágenes nuevas al cargar."
-            : "Aplicar cambia todo el pack; generar guarda el XML.");
+        if (!hasFolder)
+        {
+            RuleScopeText.Text = _currentPreset.Key == "face" ? "" : $"Se aplicará al cargar: {_currentPreset.Name}";
+        }
+        else if (hasRuleMismatch)
+        {
+            RuleScopeText.Text = $"Regla elegida: {_currentPreset.Name}. Pulsá Aplicar al pack para actualizar todas las filas.";
+        }
+        else
+        {
+            RuleScopeText.Text = hasRows ? $"Pack configurado como {_currentPreset.Name}." : "";
+        }
+        RuleScopeText.Visibility = string.IsNullOrEmpty(RuleScopeText.Text) ? Visibility.Collapsed : Visibility.Visible;
 
         var optionsChanged = _root is not null && (MergeCheck.IsChecked == true) != _savedMerge;
         var pending = _validation.PendingCount;
@@ -47,6 +70,7 @@ public partial class MainWindow
         GenerateButton.ToolTip = reason;
         AutomationProperties.SetHelpText(GenerateButton, reason);
         UpdateEmptyState();
+        UpdatePreviewVisibility();
     }
 
     private void UpdateEmptyState()
@@ -116,10 +140,29 @@ public partial class MainWindow
         MainSurface.Height = Math.Max(minimum, MainViewport.ActualHeight - MainSurface.Margin.Top - MainSurface.Margin.Bottom);
     }
 
+    private void UpdatePreviewVisibility()
+    {
+        if (!_initialized) return;
+        var compact = _compactLayout ?? (ActualWidth > 0 && (ActualWidth < 1080 || ActualHeight < 720));
+        var hasSelection = _root is not null && _rows.Count > 0 && RowsGrid.SelectedItem is GraphicRow;
+        if (!hasSelection)
+        {
+            PreviewGapColumn.Width = new GridLength(0);
+            PreviewColumn.Width = new GridLength(0);
+            CompactPreviewExpander.Visibility = Visibility.Collapsed;
+            PreviewPanel.Visibility = Visibility.Collapsed;
+            return;
+        }
+        PreviewGapColumn.Width = new GridLength(compact ? 0 : 16);
+        PreviewColumn.Width = new GridLength(compact ? 0 : 242);
+        PreviewHeading.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        CompactPreviewExpander.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
+        PreviewPanel.Visibility = !compact || CompactPreviewExpander.IsExpanded ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     private void CompactPreview_Changed(object sender, RoutedEventArgs e)
     {
-        if (_compactLayout == true)
-            PreviewPanel.Visibility = CompactPreviewExpander.IsExpanded ? Visibility.Visible : Visibility.Collapsed;
+        UpdatePreviewVisibility();
         UpdateSurfaceHeight();
     }
 
@@ -127,18 +170,17 @@ public partial class MainWindow
     {
         if (!_initialized || ActualWidth == 0) return;
         var compact = ActualWidth < 1080 || ActualHeight < 720;
-        if (_compactLayout == compact) return;
+        if (_compactLayout == compact)
+        {
+            UpdatePreviewVisibility();
+            return;
+        }
         _compactLayout = compact;
-        PreviewGapColumn.Width = new GridLength(compact ? 0 : 16);
-        PreviewColumn.Width = new GridLength(compact ? 0 : 242);
-        PreviewHeading.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-        CompactPreviewExpander.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
         PreviewContentGrid.ColumnDefinitions.Clear();
         Grid.SetRow(PreviewPanel, compact ? 2 : 0);
         Grid.SetColumn(PreviewPanel, compact ? 0 : 2);
         Grid.SetColumnSpan(PreviewPanel, compact ? 3 : 1);
         PreviewPanel.Margin = compact ? new Thickness(0, 8, 0, 0) : new Thickness(0);
-        PreviewPanel.Visibility = !compact || CompactPreviewExpander.IsExpanded ? Visibility.Visible : Visibility.Collapsed;
         if (compact)
         {
             PreviewContentGrid.ColumnDefinitions.Add(new() { Width = new GridLength(130) });
@@ -157,6 +199,7 @@ public partial class MainWindow
         for (var i = 0; i < PreviewContentGrid.RowDefinitions.Count; i++)
             PreviewContentGrid.RowDefinitions[i].Height = !compact && i == 1 ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
         TechnicalTargetExpander.Margin = new Thickness(0, compact ? 8 : 24, 0, 0);
+        UpdatePreviewVisibility();
         UpdateSurfaceHeight();
     }
 }

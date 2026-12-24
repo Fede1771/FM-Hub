@@ -70,6 +70,23 @@ class TestHandler(Handler):
                 data['players'][0]['attributes']['passing']+=body['passing_delta']
             if body.get('short'):
                 data['players']=data['players'][:10]
+            if body.get('dense'):
+                from fm_app.performance import observations
+                template=original['football']['player_matches'][0]
+                data['football']['player_matches']=[]
+                players=data['players']
+                for match_index, match in enumerate(observations(data)):
+                    for offset in range(17):
+                        player=players[(match_index*7+offset)%len(players)]
+                        data['football']['player_matches'].append({**template,'player_uid':player['uid'],
+                            'date':match['date'],'competition_id':match['competition_id'],
+                            'opponent_team_id':match['opponent_team_id'],
+                            'minutes':80 if offset<11 else 15,'rating':round(6+(offset%7)*0.35,2),
+                            'goals':0,'assists':0})
+            if body.get('fixturesUnavailable'):
+                data['football']['fixtures']=[]
+                data['football']['readers']['fixtures']={'status':'unavailable','rows':0,'reason':'Formato de prueba no compatible.'}
+                data['football']['readers']['player_match_stats']={'status':'available','rows':len(data['football']['player_matches'])}
             if body.get('empty'):
                 data=None
             with server.state.lock:

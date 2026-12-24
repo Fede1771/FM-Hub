@@ -1,4 +1,6 @@
 """Generate FM Hub's vector source and Windows icon resources. Requires Pillow."""
+import io
+import struct
 from pathlib import Path
 from PIL import Image, ImageDraw
 
@@ -19,6 +21,80 @@ SVG = '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
 </svg>
 '''
 
+ICO_BMP_SIZES = (16, 20, 24, 32, 40, 48, 64, 96, 128)
+ICO_PNG_SIZES = (256,)
+
+
+def _encode_dib_entry(im: Image.Image) -> bytes:
+    """Encode an RGBA image as a 32-bit bottom-up BMP/DIB + 1bpp AND mask for ICO."""
+    rgba = im.convert('RGBA')
+    width, height = rgba.size
+    raw = rgba.tobytes()
+
+    xor_rows = []
+    and_stride = ((width + 31) // 32) * 4
+    and_rows = []
+    for y in range(height - 1, -1, -1):
+        row_start = y * width * 4
+        row_px = bytearray(width * 4)
+        mask_row = bytearray(and_stride)
+        for x in range(width):
+            i = row_start + x * 4
+            r, g, b, a = raw[i], raw[i + 1], raw[i + 2], raw[i + 3]
+            dst = x * 4
+            row_px[dst] = b
+            row_px[dst + 1] = g
+            row_px[dst + 2] = r
+            row_px[dst + 3] = a
+            if a == 0:
+                mask_row[x // 8] |= 1 << (7 - (x % 8))
+        xor_rows.append(bytes(row_px))
+        and_rows.append(bytes(mask_row))
+
+    pixel_data = b''.join(xor_rows)
+    mask_data = b''.join(and_rows)
+    header = struct.pack(
+        '<IIIHHIIIIII',
+        40,  # biSize
+        width,
+        height * 2,  # XOR + AND
+        1,  # biPlanes
+        32,  # biBitCount
+        0,  # BI_RGB
+        len(pixel_data) + len(mask_data),
+        0,
+        0,
+        0,
+        0,
+    )
+    return header + pixel_data + mask_data
+
+
+def _write_windows_ico(image: Image.Image, target: Path) -> None:
+    """Write a standard Windows ICO: 32-bit DIB entries <=128px, PNG for 256px."""
+    payloads = []
+    for size in ICO_BMP_SIZES:
+        frame = image.resize((size, size), Image.Resampling.LANCZOS)
+        payloads.append((size, size, _encode_dib_entry(frame)))
+    for size in ICO_PNG_SIZES:
+        frame = image.resize((size, size), Image.Resampling.LANCZOS).convert('RGBA')
+        buf = io.BytesIO()
+        frame.save(buf, format='PNG')
+        payloads.append((size, size, buf.getvalue()))
+
+    header = struct.pack('<HHH', 0, 1, len(payloads))
+    offset = 6 + 16 * len(payloads)
+    directory = []
+    chunks = []
+    for width, height, data in payloads:
+        w_byte = 0 if width >= 256 else width
+        h_byte = 0 if height >= 256 else height
+        directory.append(struct.pack('<BBBBHHII', w_byte, h_byte, 0, 0, 1, 32, len(data), offset))
+        chunks.append(data)
+        offset += len(data)
+    target.write_bytes(header + b''.join(directory) + b''.join(chunks))
+
+
 def build(root):
     factor = 4
     icon = Image.new('RGBA', (512*factor, 512*factor))
@@ -36,11 +112,11 @@ def build(root):
     draw.ellipse(box((326,160,362,196)),fill='#55DEAD')
     draw.polygon([(x*factor,y*factor) for x,y in [(306,348),(334,306),(352,328),(370,296),(384,348)]],fill='#55DEAD')
     image = icon.resize((512,512),Image.Resampling.LANCZOS)
-    (root/'web/fmhub.svg').write_text(SVG,encoding='utf-8')
-    image.save(root/'web/fmhub.png')
-    image.save(root/'web/fmhub.ico',sizes=[(n,n) for n in (16,20,24,32,40,48,64,96,128,256)])
+    (root/'web/recursos/fmhub.svg').write_text(SVG,encoding='utf-8')
+    image.save(root/'web/recursos/fmhub.png')
+    _write_windows_ico(image, root/'web/recursos/fmhub.ico')
     image.save(root/'desktop/src/Assets/fmhub.png')
-    (root/'desktop/src/Assets/fmhub.ico').write_bytes((root/'web/fmhub.ico').read_bytes())
+    (root/'desktop/src/Assets/fmhub.ico').write_bytes((root/'web/recursos/fmhub.ico').read_bytes())
     (root/'desktop/src/Assets/fmhub.svg').write_text(SVG,encoding='utf-8')
     print('Generated FM Hub SVG, PNG and multi-resolution ICO.')
 

@@ -7,9 +7,9 @@ $desktop = [Environment]::GetFolderPath("Desktop")
 $shortcutPath = Join-Path $desktop "Touchline - Analizador FM27.lnk"
 $pythonw = Join-Path $workspace ".venv\Scripts\pythonw.exe"
 $appScript = Join-Path $workspace "app_desktop.py"
-$iconPath = Join-Path $workspace "web\touchline.ico"
+$iconPath = Join-Path $workspace "web\recursos/touchline.ico"
 if (-not (Test-Path $iconPath)) {
-    $iconPath = Join-Path $workspace "web\app_icon.ico"
+    $iconPath = Join-Path $workspace "web\recursos/app_icon.ico"
 }
 
 if (-not (Test-Path $pythonw)) {

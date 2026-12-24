@@ -3,7 +3,7 @@ import {test, expect} from '@playwright/test';
 import measure from './probe.cjs';
 
 test('Revisión de panel, planificación y contratos con datos sintéticos', async ({page}, info) => {
-  for (const [route, ready] of [['overview', '#content h1'], ['next', '#match-form'], ['contracts', '.contract-summary-strip']]) {
+  for (const [route, ready] of [['overview', '#content h1'], ['next', '#match-form'], ['performance', '#rating-minutes-chart svg'], ['contracts', '.contract-summary-strip']]) {
     await page.goto('/#' + route);
     await expect(page.locator(ready)).toBeVisible();
     await expect(page.locator('#content')).not.toHaveAttribute('aria-busy', 'true');
@@ -25,6 +25,19 @@ test('Revisión de panel, planificación y contratos con datos sintéticos', asy
       const select = page.locator('#match-form [name="required"]');
       await select.focus();
       await expect(select).toBeFocused();
+      const youth=page.locator('#match-form [name="include_youth"]');
+      await youth.focus();
+      await youth.press('Space');
+      await expect(youth).toBeChecked();
+      if(info.project.name==='mobile'){
+        const box=await youth.boundingBox();
+        expect(box.width).toBeGreaterThanOrEqual(44);
+        expect(box.height).toBeGreaterThanOrEqual(44);
+      }
+    }
+    if (route === 'performance') {
+      await expect(page.locator('#age-minutes-chart svg')).toBeVisible();
+      await expect(page.locator('#content')).toContainText('225 minutos con edad conocida');
     }
     if (route === 'contracts') {
       const cards = page.locator('.contract-summary-pill');

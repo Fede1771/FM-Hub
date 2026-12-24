@@ -119,8 +119,18 @@ class PerformanceStore:
                 raise ValueError('Fecha de comparación inválida.') from None
         before = [r for r in rows if cutoff and r['date'] < cutoff]
         after = [r for r in rows if cutoff and r['date'] >= cutoff]
+        linked = linked_player_reports(data, rows)
+        players = player_performance(data, rows, linked)
+        report_counts = {key: 0 for key in {(str(r['competition_id']), r['date'], r['opponent_team_id']) for r in rows}}
+        for key, _ in linked:
+            report_counts[key] += 1
+        report_coverage = {'linked': len(linked),
+                           'with_minutes': sum(numeric(r.get('minutes')) is not None for _, r in linked),
+                           'with_rating': sum(numeric(r.get('rating')) is not None and 1 <= r['rating'] <= 10 for _, r in linked),
+                           'matches_with_reports': sum(count > 0 for count in report_counts.values()),
+                           'minimum_missing': sum(max(0, 11 - count) for count in report_counts.values())}
         return {'dataset_id': data['id'], 'career_id': data['career_id'], 'available': data.get('football', {}).get('available', False),
-                'matches': rows, 'players': player_performance(data, rows), 'summary': summarize(rows), 'before': summarize(before), 'after': summarize(after),
+                'matches': rows, 'players': players, 'usage': squad_usage(players), 'report_coverage': report_coverage, 'summary': summarize(rows), 'before': summarize(before), 'after': summarize(after),
                 'cutoff': cutoff, 'interventions': list(interventions),
                 'upcoming': [fixture_view(r, data.get('club_uid')) for r in upcoming(data)],
                 'coverage': {'played': len(observations(data)), 'with_xg': sum(r['metrics']['xg_for'] is not None for r in rows),
@@ -129,11 +139,11 @@ class PerformanceStore:
                 'limits': 'Se muestran observaciones del guardado, no predicciones. Los informes ausentes conservan datos desconocidos. La comparación antes/después es descriptiva y depende de rivales, localía y cantidad de partidos. Los partidos del día elegido se incluyen después.'}
 
 
-def player_performance(data, matches):
+def linked_player_reports(data, matches):
     """Only use appearances that join the managed first team's filtered fixtures."""
     keys = {(str(r['competition_id']), r['date'], r['opponent_team_id']) for r in matches}
     players = {p['uid']: p for p in data['players']}
-    groups = {}
+    linked = []
     seen = set()
     for r in data.get('football', {}).get('player_matches', []):
         uid = r.get('player_uid')
@@ -141,16 +151,41 @@ def player_performance(data, matches):
         if uid not in players or key not in keys or not r.get('has_stats') or (uid, key) in seen:
             continue
         seen.add((uid, key))
-        groups.setdefault(uid, []).append(r)
+        linked.append((key, r))
+    return linked
+
+
+def player_performance(data, matches, linked=None):
+    linked = linked_player_reports(data, matches) if linked is None else linked
+    players = {p['uid']: p for p in data['players']}
+    groups = {}
+    for _, r in linked:
+        groups.setdefault(r['player_uid'], []).append(r)
     result = []
     for uid, rows in groups.items():
         ratings = [r['rating'] for r in rows if numeric(r.get('rating')) is not None and 1 <= r['rating'] <= 10]
         minutes = [r['minutes'] for r in rows if numeric(r.get('minutes')) is not None]
-        result.append({'uid': uid, 'name': players[uid]['name'], 'reports': len(rows),
+        result.append({'uid': uid, 'name': players[uid]['name'], 'age': players[uid].get('age'), 'reports': len(rows),
                        'minutes': sum(minutes) if minutes else None, 'minutes_sample': len(minutes),
                        'rating': round(sum(ratings)/len(ratings), 2) if ratings else None, 'rating_sample': len(ratings),
                        **{key: sum(r[key] for r in rows if numeric(r.get(key)) is not None) if any(numeric(r.get(key)) is not None for r in rows) else None for key in ('goals','assists')}})
     return sorted(result, key=lambda p: (-(p['minutes'] or 0), p['name']))
+
+
+def squad_usage(players):
+    """Describe only minutes present in linked first-team match reports."""
+    played = sorted((p for p in players if numeric(p.get('minutes')) is not None and p['minutes'] > 0),
+                    key=lambda p: p['minutes'], reverse=True)
+    total = sum(p['minutes'] for p in played)
+    known_age = [p for p in played if type(p.get('age')) is int and 12 <= p['age'] <= 65]
+    age_minutes = sum(p['minutes'] for p in known_age)
+    return {'observed_minutes': total,
+            'players_with_minutes': len(played),
+            'rated_players': sum(p.get('rating') is not None for p in played),
+            'top11_share': round(100 * sum(p['minutes'] for p in played[:11]) / total, 1) if len(played) > 11 else None,
+            'weighted_age': round(sum(p['age'] * p['minutes'] for p in known_age) / age_minutes, 1) if age_minutes else None,
+            'age_minutes': age_minutes,
+            'under21_share': round(100 * sum(p['minutes'] for p in known_age if p['age'] < 21) / age_minutes, 1) if age_minutes else None}
 
 
 def summarize(rows):

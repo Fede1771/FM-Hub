@@ -105,7 +105,7 @@ def main():
             activate_existing_instance(args.port)
             return
     port = find_free_port(args.port) if args.port else 0
-    server = create_app_server(port, not args.no_sync)
+    server = create_app_server(port, not args.no_sync, async_restore=bool(args.headless and args.ready_file))
     thread = threading.Thread(target=server.serve_forever, daemon=True, name='TouchlineHTTP')
     thread.start()
     quit_requested = threading.Event()
@@ -150,7 +150,7 @@ def main():
                 window.restore()
                 window.show()
             server.request_activate = activate
-            webview.start(icon=str(ROOT/'web/fmhub.ico'), private_mode=False, storage_path=str(DATA_DIR/'webview'))
+            webview.start(icon=str(ROOT/'web/recursos/fmhub.ico'), private_mode=False, storage_path=str(DATA_DIR/'webview'))
     except KeyboardInterrupt:
         pass
     finally:

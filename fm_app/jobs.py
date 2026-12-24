@@ -26,7 +26,7 @@ logger = logging.getLogger(__name__)
 
 
 class AppState:
-    def __init__(self, storage=STORAGE):
+    def __init__(self, storage=STORAGE, async_restore=False):
         self.lock = threading.RLock()
         self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix='TouchlineImport')
         self.jobs, self.cache = OrderedDict(), OrderedDict()
@@ -42,7 +42,83 @@ class AppState:
         self.dataset, self.restore_error = None, None
         self.closing = threading.Event()
         self.process = None
-        self._restore()
+        self._restored = threading.Event()
+        self._restore_thread = None
+        if async_restore:
+            def _run_restore():
+                try:
+                    self._restore(progressive=True)
+                finally:
+                    self._restored.set()
+            self._restore_thread = threading.Thread(target=_run_restore, name='TouchlineRestore', daemon=True)
+            self._restore_thread.start()
+        else:
+            try:
+                self._restore(progressive=False)
+            finally:
+                self._restored.set()
+
+    def wait_restored(self, timeout=None):
+        return self._restored.wait(timeout)
+
+    @staticmethod
+    def _normalize_style_result(result):
+        result['profiles'] = {int(uid): p for uid, p in result['profiles'].items()}
+        # JSON object keys become strings, including maps nested in proposals.
+        for entry in [result, *result.get('tactics', []), result.get('requested_tactic')]:
+            if isinstance(entry, dict) and isinstance(entry.get('surplus_players'), dict):
+                entry['surplus_players'] = {int(uid): p for uid, p in entry['surplus_players'].items()}
+        return result
+
+    @staticmethod
+    def _valid_style_result(result, style):
+        return (
+            isinstance(result, dict)
+            and all(k in result for k in ('profiles', 'tactics', 'evaluated_formations'))
+            and isinstance(result.get('profiles'), dict)
+            and isinstance(result.get('tactics'), list)
+            and result.get('style') == style
+        )
+
+    @staticmethod
+    def _write_style_cache(output_dir, dataset_id, fingerprint, styles):
+        style_dir = output_dir/'analysis_styles'
+        style_dir.mkdir(parents=True, exist_ok=True)
+        for style, result in styles.items():
+            atomic_json(style_dir/f'{style}.json', result)
+        atomic_json(output_dir/'analysis_meta.json', {
+            'engine_version': ENGINE_VERSION,
+            'dataset_id': dataset_id,
+            'scouting_fingerprint': fingerprint,
+        })
+
+    def _preferred_style(self, data):
+        saved = read_json(self.storage/'preferences.json', {})
+        if isinstance(saved, dict):
+            career_prefs = saved.get(data['career_id'])
+            if isinstance(career_prefs, dict) and career_prefs.get('style') in STYLES:
+                return career_prefs['style']
+        return next(iter(STYLES))
+
+    def load_cached_style(self, data, style):
+        if style not in STYLES:
+            return None
+        folder = self.store.current()
+        if folder is None:
+            return None
+        output = folder/'output'
+        meta = read_json(output/'analysis_meta.json', {})
+        if (
+            not isinstance(meta, dict)
+            or meta.get('engine_version') != ENGINE_VERSION
+            or meta.get('dataset_id') != data['id']
+            or meta.get('scouting_fingerprint') != scouting_fingerprint(data)
+        ):
+            return None
+        result = read_json(output/'analysis_styles'/f'{style}.json', None)
+        if not self._valid_style_result(result, style):
+            return None
+        return self._normalize_style_result(result)
 
     @property
     def dataset(self):
@@ -54,16 +130,48 @@ class AppState:
             self._dataset = value
             self.planning_cache.reset(value)
 
-    def _restore(self):
+    def _restore(self, progressive=False):
         try:
             folder = self.store.current()
             if folder is None:
                 return
-            data = load_dataset(folder/'output', storage=self.storage)
-            bundle = read_json(folder/'output/analysis_bundle.json', {})
+            output = folder/'output'
+            data = load_dataset(output, storage=self.storage)
+            fingerprint = scouting_fingerprint(data)
+            if progressive:
+                meta = read_json(output/'analysis_meta.json', {})
+                style_dir = output/'analysis_styles'
+                pref = self._preferred_style(data)
+                pref_path = style_dir/f'{pref}.json'
+                if (
+                    isinstance(meta, dict)
+                    and meta.get('engine_version') == ENGINE_VERSION
+                    and meta.get('dataset_id') == data['id']
+                    and meta.get('scouting_fingerprint') == fingerprint
+                    and pref_path.is_file()
+                ):
+                    pref_result = read_json(pref_path, None)
+                    if self._valid_style_result(pref_result, pref):
+                        self._normalize_style_result(pref_result)
+                        with self.lock:
+                            self.cache[cache_key(data['id'], pref, data['default_primary_slot'])] = pref_result
+                            self.dataset = data
+                        self._restored.set()
+                        for style in STYLES:
+                            if style == pref or self.closing.is_set():
+                                continue
+                            other = read_json(style_dir/f'{style}.json', None)
+                            if self._valid_style_result(other, style):
+                                self._normalize_style_result(other)
+                                with self.lock:
+                                    if self.dataset is data:
+                                        self.cache[cache_key(data['id'], style, data['default_primary_slot'])] = other
+                        if not self.closing.is_set():
+                            self.record_history(data)
+                        return
+            bundle = read_json(output/'analysis_bundle.json', {})
             if not isinstance(bundle, dict):
                 bundle = {}
-            fingerprint = scouting_fingerprint(data)
             styles = bundle.get('styles', {}) if bundle.get('engine_version') == ENGINE_VERSION and bundle.get('dataset_id') == data['id'] and bundle.get('scouting_fingerprint') == fingerprint else {}
             if not isinstance(styles, dict):
                 styles = {}
@@ -71,21 +179,22 @@ class AppState:
             styles_to_save = {}
             for style in STYLES:
                 result = styles.get(style)
-                if not isinstance(result, dict) or not all(k in result for k in ('profiles','tactics','evaluated_formations')) or not isinstance(result.get('profiles'), dict) or not isinstance(result.get('tactics'), list) or result.get('style') != style:
+                if not self._valid_style_result(result, style):
                     result = analyze(data, style, data['default_primary_slot'])
                     rebuilt = True
                 styles_to_save[style] = result
-                result['profiles'] = {int(uid): p for uid, p in result['profiles'].items()}
-                # JSON object keys become strings, including maps nested in proposals.
-                for entry in [result, *result.get('tactics', []), result.get('requested_tactic')]:
-                    if isinstance(entry, dict) and isinstance(entry.get('surplus_players'), dict):
-                        entry['surplus_players'] = {int(uid): p for uid, p in entry['surplus_players'].items()}
+                self._normalize_style_result(result)
                 self.cache[cache_key(data['id'], style, data['default_primary_slot'])] = result
             if rebuilt or bundle.get('engine_version') != ENGINE_VERSION or bundle.get('dataset_id') != data['id']:
                 try:
-                    atomic_json(folder/'output/analysis_bundle.json', {'engine_version': ENGINE_VERSION, 'dataset_id': data['id'], 'scouting_fingerprint': fingerprint, 'styles': styles_to_save})
+                    atomic_json(output/'analysis_bundle.json', {'engine_version': ENGINE_VERSION, 'dataset_id': data['id'], 'scouting_fingerprint': fingerprint, 'styles': styles_to_save})
                 except Exception:
                     logger.warning('No se pudo persistir el bundle reconstruido en _restore()', exc_info=True)
+            if rebuilt or not (output/'analysis_meta.json').is_file():
+                try:
+                    self._write_style_cache(output, data['id'], fingerprint, styles_to_save)
+                except Exception:
+                    logger.warning('No se pudo persistir la caché por estilo en _restore()', exc_info=True)
             self.dataset = data
             self.record_history(data)
         except (ValueError, KeyError, TypeError, OSError) as error:
@@ -139,12 +248,12 @@ class AppState:
         """Upgrade the current snapshot without depending on the watch folder or FM saving again."""
         with self.lock:
             if not self.dataset or self.dataset['id'] != dataset_id:
-                raise ValueError('La partida cambió. Volvé a cargar la táctica.')
+                raise ValueError('La partida cambió. Volvé a actualizar la lectura.')
             current = self.store.current()
             if current is None or not (current/'save.fm').is_file():
                 raise ValueError('Esta importación no conserva la copia .fm. Volvé a importar tu partida.')
             metadata = read_json(current/'import.json', {})
-            job_id = self.reserve('copying', 'Actualizando la lectura táctica de tu partida…')
+            job_id = self.reserve('copying', 'Actualizando la lectura de tu partida…')
             if job_id:
                 try:
                     self.executor.submit(self._reimport_snapshot, job_id, current/'save.fm', metadata)
@@ -164,7 +273,7 @@ class AppState:
             self.import_save(job_id, target, folder)
         except Exception as error:
             self.progress(job_id, 'error', str(error))
-            logger.exception('Falló la actualización de lectura táctica')
+            logger.exception('Falló la actualización de lectura')
 
     @staticmethod
     def signature(path):
@@ -241,7 +350,9 @@ class AppState:
             metadata = read_json(folder/'import.json', {})
             metadata['completed_at'] = datetime.now(timezone.utc).isoformat()
             atomic_json(folder/'import.json', metadata)
-            atomic_json(folder/'output/analysis_bundle.json', {'engine_version': ENGINE_VERSION, 'dataset_id': data['id'], 'scouting_fingerprint': scouting_fingerprint(data), 'styles': styles})
+            fingerprint = scouting_fingerprint(data)
+            atomic_json(folder/'output/analysis_bundle.json', {'engine_version': ENGINE_VERSION, 'dataset_id': data['id'], 'scouting_fingerprint': fingerprint, 'styles': styles})
+            self._write_style_cache(folder/'output', data['id'], fingerprint, styles)
             with self.lock:
                 if self.closing.is_set():
                     raise InterruptedError('Importación cancelada al cerrar.')
@@ -266,6 +377,8 @@ class AppState:
         self.scout_tools.close()
         self.planning_cache.reset(None)
         self.closing.set()
+        if self._restore_thread is not None and self._restore_thread.is_alive() and self._restore_thread is not threading.current_thread():
+            self._restore_thread.join(timeout=5)
         with self.lock:
             process = self.process
         if process is not None and process.poll() is None:

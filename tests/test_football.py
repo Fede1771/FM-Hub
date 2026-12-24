@@ -10,7 +10,7 @@ from fm_app.contracts import clean_player
 from fm_app.football_data import json_value, load_football
 from fm_app.matchday import plan_matches, readiness
 from fm_app.market import plan_recruitment, search_market
-from fm_app.performance import PerformanceStore, observations
+from fm_app.performance import PerformanceStore, observations, squad_usage
 from fm_app.strategy import StrategyStore
 
 
@@ -129,6 +129,23 @@ class FootballTest(unittest.TestCase):
         rows=player_performance(self.data,observations(self.data))
         self.assertEqual(rows[0]['minutes'],100);self.assertEqual(rows[0]['rating'],7.5)
         self.assertEqual(rows[0]['rating_sample'],1);self.assertEqual(rows[0]['goals'],0)
+
+    def test_usage_uses_only_filtered_observed_minutes_and_known_ages(self):
+        store=PerformanceStore(self.root)
+        view=store.view(self.data)
+        self.assertEqual(view['usage']['observed_minutes'],225)
+        self.assertEqual(view['usage']['rated_players'],2)
+        self.assertEqual(view['report_coverage'],{'linked':3,'with_minutes':3,'with_rating':3,
+                                                  'matches_with_reports':2,'minimum_missing':30})
+        self.assertIsNone(view['usage']['top11_share'])
+        self.assertEqual(view['players'][0]['age'],self.data['players'][0]['age'])
+        self.assertEqual(store.view(self.data,{'limit':1})['usage']['observed_minutes'],0)
+        players=[{'minutes':100,'age':20,'rating':7}, {'minutes':50,'age':None,'rating':None}]
+        self.assertEqual(squad_usage(players)['weighted_age'],20)
+        self.assertEqual(squad_usage(players)['age_minutes'],100)
+        self.assertEqual(squad_usage(players)['under21_share'],100)
+        self.assertIsNone(squad_usage([])['top11_share'])
+        self.assertEqual(squad_usage([{'minutes':10,'age':20,'rating':7} for _ in range(12)])['top11_share'],91.7)
 
     def test_retained_metric_origin_survives_multiple_imports(self):
         store=PerformanceStore(self.root);store.ingest(self.data);origin=self.data['id']

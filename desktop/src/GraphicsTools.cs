@@ -21,7 +21,7 @@ public sealed class BatchPortraitItem {
 
 public partial class MainWindow {
  internal Action<IEnumerable<string>>? _batchLoader;
- private Window ToolWindow(string title,UIElement content) => new(){Title=title+" · FMHub",Owner=this,Resources=new ResourceDictionary{MergedDictionaries={Resources}},FontFamily=FontFamily,FontSize=(double)FindResource("FontBody"),Width=900,Height=760,MinWidth=720,MinHeight=540,Background=(Brush)FindResource("WindowBrush"),Foreground=(Brush)FindResource("TextBrush"),Content=new ScrollViewer{Content=content,VerticalScrollBarVisibility=ScrollBarVisibility.Auto},WindowStartupLocation=WindowStartupLocation.CenterOwner};
+ private Window ToolWindow(string title,UIElement content) => new(){Title=title+" · FMHub",Owner=this,Icon=Icon,Resources=new ResourceDictionary{MergedDictionaries={Resources}},FontFamily=FontFamily,FontSize=(double)FindResource("FontBody"),Width=900,Height=760,MinWidth=720,MinHeight=540,Background=(Brush)FindResource("WindowBrush"),Foreground=(Brush)FindResource("TextBrush"),Content=new ScrollViewer{Content=content,VerticalScrollBarVisibility=ScrollBarVisibility.Auto},WindowStartupLocation=WindowStartupLocation.CenterOwner};
  private static TextBlock CopyText(string text)=>new(){Text=text,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,6,0,10)};
  private static BitmapImage ToolImage(string path){var bitmap=new BitmapImage();bitmap.BeginInit();bitmap.CacheOption=BitmapCacheOption.OnLoad;bitmap.DecodePixelWidth=512;bitmap.UriSource=new Uri(path);bitmap.EndInit();bitmap.Freeze();return bitmap;}
 
@@ -48,50 +48,44 @@ public partial class MainWindow {
   return result;
  }
 
- private void Portrait_Click(object sender,RoutedEventArgs e) {
-  var body=new StackPanel{Margin=new Thickness(20)};var photo=new TextBox{IsReadOnly=true};var uid=new TextBox();var note=CopyText("Elegí una foto, prepará la vista previa y confirmá el ID antes de guardar. Todo se procesa en tu PC.");
-  var preview=new Image{Height=280,Stretch=Stretch.Uniform};var detect=new CheckBox{Content="Detectar un único rostro automáticamente",IsChecked=true};var remove=new CheckBox{Content="Quitar fondo con el modelo local",IsChecked=false};
+ internal void PortraitsUnified_Click(object sender,RoutedEventArgs e)=>OpenPortraitsWindow(batchMode:false);
+ private void Portrait_Click(object sender,RoutedEventArgs e)=>OpenPortraitsWindow(batchMode:false);
+ internal void BatchPortraits_Click(object sender,RoutedEventArgs e)=>OpenPortraitsWindow(batchMode:true);
+
+ private void OpenPortraitsWindow(bool batchMode) {
+  var body=new StackPanel{Margin=new Thickness(20)};
+  var title=CopyText("Preparar retratos");title.FontSize=(double)FindResource("FontHeading");title.FontWeight=FontWeights.SemiBold;
+  var modeStyle=(Style)FindResource("Category");
+  var singleTab=new RadioButton{Content="Una foto",Style=modeStyle,GroupName="PortraitMode",IsChecked=!batchMode};
+  var batchTab=new RadioButton{Content="Varios en lote",Style=modeStyle,GroupName="PortraitMode",IsChecked=batchMode,Margin=new Thickness(8,0,0,0)};
+  var modeBar=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,2,0,12)};
+  modeBar.Children.Add(singleTab);modeBar.Children.Add(batchTab);
+  body.Children.Add(title);body.Children.Add(modeBar);
+
+  var window=ToolWindow("Preparar retratos",body);
+  var singlePanel=new StackPanel{Visibility=batchMode?Visibility.Collapsed:Visibility.Visible};
+  var batchPanel=new StackPanel{Visibility=batchMode?Visibility.Visible:Visibility.Collapsed};
+  body.Children.Add(singlePanel);body.Children.Add(batchPanel);
+
+  // Single photo workflow
+  var photo=new TextBox{IsReadOnly=true};var uid=new TextBox();
+  var singleNote=CopyText("Elegí una foto, prepará la vista previa y confirmá el ID antes de guardar (512 × 512 PNG). Todo se procesa en tu PC.");
+  var singlePreview=new Image{Height=280,Stretch=Stretch.Uniform};
+  var singleDetect=new CheckBox{Content="Detectar un único rostro automáticamente",IsChecked=true};
+  var singleRemove=new CheckBox{Content="Quitar fondo con el modelo local",IsChecked=false};
   var x=new Slider{Minimum=0,Maximum=1,Value=.5};var y=new Slider{Minimum=0,Maximum=1,Value=.5};var zoom=new Slider{Minimum=1,Maximum=3,Value=1};
   var choose=new Button{Content="Elegir foto…"};var prepare=new Button{Content="Preparar vista previa"};var save=new Button{Content="Guardar retrato PNG…",IsEnabled=false};
-  AutomationProperties.SetName(photo,"Foto original");AutomationProperties.SetName(uid,"ID confirmado en Football Manager");AutomationProperties.SetName(x,"Encuadre horizontal");AutomationProperties.SetName(y,"Encuadre vertical");AutomationProperties.SetName(zoom,"Acercamiento");AutomationProperties.SetName(preview,"Vista previa del retrato");
-  AutomationProperties.SetAutomationId(photo,"PortraitPhoto");AutomationProperties.SetAutomationId(uid,"PortraitUid");AutomationProperties.SetAutomationId(preview,"PortraitPreview");
-  var title=CopyText("Preparar retrato");title.FontSize=(double)FindResource("FontHeading");title.FontWeight=FontWeights.SemiBold;body.Children.Add(title);body.Children.Add(note);body.Children.Add(choose);body.Children.Add(photo);body.Children.Add(detect);body.Children.Add(remove);
-  foreach(var (label,slider) in new[]{("Encuadre horizontal",x),("Encuadre vertical",y),("Acercamiento",zoom)}){body.Children.Add(CopyText(label));body.Children.Add(slider);}
-  body.Children.Add(prepare);body.Children.Add(preview);body.Children.Add(CopyText("ID confirmado en Football Manager (se guarda como face_ID.png)"));body.Children.Add(uid);body.Children.Add(save);
-  var window=ToolWindow("Preparar retrato",body);var work=Path.Combine(Path.GetTempPath(),"FMHub","portraits",Guid.NewGuid().ToString("N"));Directory.CreateDirectory(work);string? prepared=null;Process? worker=null;bool busy=false;
-  void Invalidate(){prepared=null;save.IsEnabled=false;}
-  void Busy(bool value){busy=value;choose.IsEnabled=prepare.IsEnabled=detect.IsEnabled=remove.IsEnabled=x.IsEnabled=y.IsEnabled=zoom.IsEnabled=!value;save.IsEnabled=!value&&prepared is not null;}
-  choose.Click+=async(_,_)=>{
-   if(busy)return;var picker=new OpenFileDialog{Filter="Imágenes|*.png;*.jpg;*.jpeg;*.webp"};if(picker.ShowDialog(window)!=true)return;
-   Invalidate();photo.Text=picker.FileName;
-   // WEBP photos are converted to PNG beside the original, removing the WEBP once saved.
-   if(!string.Equals(Path.GetExtension(picker.FileName),".webp",StringComparison.OrdinalIgnoreCase))return;
-   Busy(true);note.Text="Convirtiendo WEBP a PNG…";
-   try{var r=await RunGraphicsJobAsync(work,new{action="convert",photo=picker.FileName},60,p=>worker=p);photo.Text=r.GetProperty("png").GetString();note.Text=r.GetProperty("message").GetString();}
-   catch(Exception ex){photo.Text="";note.Text="No se pudo convertir la foto WEBP: "+ex.Message;}
-   finally{Busy(false);}
-  };
-  detect.Click+=(_,_)=>Invalidate();remove.Click+=(_,_)=>Invalidate();x.ValueChanged+=(_,_)=>Invalidate();y.ValueChanged+=(_,_)=>Invalidate();zoom.ValueChanged+=(_,_)=>Invalidate();
-  prepare.Click+=async(_,_)=>{if(busy)return;Invalidate();Busy(true);note.Text="Preparando retrato…";try{var r=await RunGraphicsJobAsync(work,new{action="preview",photo=photo.Text,detect=detect.IsChecked==true,remove_background=remove.IsChecked==true,x=x.Value,y=y.Value,zoom=zoom.Value},90,p=>worker=p);prepared=r.GetProperty("preview").GetString();preview.Source=ToolImage(prepared!);note.Text=r.GetProperty("message").GetString();}catch(Exception ex){note.Text=ex.Message;}finally{Busy(false);}};
-  save.Click+=async(_,_)=>{
-   var trimmedId=uid.Text.Trim();
-   if(prepared is null||trimmedId.Length>12||!MappingEngine.IsValidId(trimmedId)){note.Text="Confirmá un ID numérico positivo antes de guardar.";return;}
-   var picker=new SaveFileDialog{Title="Guardar retrato PNG",Filter="Imagen PNG|*.png",DefaultExt=".png",FileName=PackMerge.PortraitFileName(trimmedId),OverwritePrompt=true};
-   if(picker.ShowDialog(window)!=true)return;
-   Busy(true);
-   try{await Task.Run(()=>PackMerge.ExportSinglePortrait(prepared,picker.FileName));note.Text="Retrato guardado en "+picker.FileName;}
-   catch(Exception ex){note.Text=ex.Message;}
-   finally{Busy(false);}
-  };
-  window.Closing+=(_,_)=>{if(worker is not null&&!worker.HasExited)worker.Kill(true);};window.Show();
- }
+  AutomationProperties.SetName(photo,"Foto original");AutomationProperties.SetName(uid,"ID confirmado en Football Manager");AutomationProperties.SetName(x,"Encuadre horizontal");AutomationProperties.SetName(y,"Encuadre vertical");AutomationProperties.SetName(zoom,"Acercamiento");AutomationProperties.SetName(singlePreview,"Vista previa del retrato");
+  AutomationProperties.SetAutomationId(photo,"PortraitPhoto");AutomationProperties.SetAutomationId(uid,"PortraitUid");AutomationProperties.SetAutomationId(singlePreview,"PortraitPreview");
+  singlePanel.Children.Add(singleNote);singlePanel.Children.Add(choose);singlePanel.Children.Add(photo);singlePanel.Children.Add(singleDetect);singlePanel.Children.Add(singleRemove);
+  foreach(var (label,slider) in new[]{("Encuadre horizontal",x),("Encuadre vertical",y),("Acercamiento",zoom)}){singlePanel.Children.Add(CopyText(label));singlePanel.Children.Add(slider);}
+  singlePanel.Children.Add(prepare);singlePanel.Children.Add(singlePreview);singlePanel.Children.Add(CopyText("ID confirmado en Football Manager (se guarda como face_ID.png)"));singlePanel.Children.Add(uid);singlePanel.Children.Add(save);
 
- internal void BatchPortraits_Click(object sender,RoutedEventArgs e) {
-  var body=new StackPanel{Margin=new Thickness(20)};
-  var note=CopyText("Elegí hasta 100 fotos o una carpeta, procesá el lote localmente y confirmá cada ID antes de exportar un pack nuevo (512 × 512 PNG + config.xml). Tus archivos originales no se modifican.");
-  var detect=new CheckBox{Content="Detectar un único rostro automáticamente",IsChecked=true};
+  // Batch workflow
+  var batchNote=CopyText("Elegí hasta 100 fotos o una carpeta, procesá el lote localmente y confirmá cada ID antes de exportar un pack nuevo (512 × 512 PNG + config.xml). Tus archivos originales no se modifican.");
+  var batchDetect=new CheckBox{Content="Detectar un único rostro automáticamente",IsChecked=true};
   var fallback=new CheckBox{Content="Encuadre centrado si no se detecta un único rostro",IsChecked=true};
-  var remove=new CheckBox{Content="Quitar fondo con el modelo local",IsChecked=false};
+  var batchRemove=new CheckBox{Content="Quitar fondo con el modelo local",IsChecked=false};
   var pickFiles=new Button{Content="Elegir fotos…",Margin=new Thickness(0,0,8,0)};
   var pickFolder=new Button{Content="Elegir carpeta…"};
   var sourceButtons=new WrapPanel{Margin=new Thickness(0,4,0,8)};sourceButtons.Children.Add(pickFiles);sourceButtons.Children.Add(pickFolder);
@@ -104,34 +98,66 @@ public partial class MainWindow {
   grid.Columns.Add(new DataGridTextColumn{Header="Estado",Binding=new System.Windows.Data.Binding("Status"),IsReadOnly=true,Width=new DataGridLength(1.2,DataGridLengthUnitType.Star)});
   grid.Columns.Add(new DataGridTextColumn{Header="ID confirmado",Binding=new System.Windows.Data.Binding("ResourceId"){Mode=System.Windows.Data.BindingMode.TwoWay,UpdateSourceTrigger=System.Windows.Data.UpdateSourceTrigger.PropertyChanged},Width=130});
   grid.Columns.Add(new DataGridCheckBoxColumn{Header="Incluir",Binding=new System.Windows.Data.Binding("Included"){Mode=System.Windows.Data.BindingMode.TwoWay,UpdateSourceTrigger=System.Windows.Data.UpdateSourceTrigger.PropertyChanged},Width=70});
-  var preview=new Image{Height=200,Stretch=Stretch.Uniform,Margin=new Thickness(0,10,0,0)};
+  var batchPreview=new Image{Height=200,Stretch=Stretch.Uniform,Margin=new Thickness(0,10,0,0)};
   var previewInfo=CopyText("Seleccioná una fila procesada para revisar su vista previa.");
   AutomationProperties.SetName(grid,"Lote de retratos");AutomationProperties.SetAutomationId(grid,"BatchPortraitsGrid");
-  AutomationProperties.SetName(preview,"Vista previa del retrato seleccionado");AutomationProperties.SetAutomationId(preview,"BatchPortraitPreview");
-  var title=CopyText("Preparar retratos en lote");title.FontSize=(double)FindResource("FontHeading");title.FontWeight=FontWeights.SemiBold;
-  body.Children.Add(title);body.Children.Add(note);body.Children.Add(sourceButtons);body.Children.Add(detect);body.Children.Add(fallback);body.Children.Add(remove);body.Children.Add(actionButtons);body.Children.Add(grid);body.Children.Add(preview);body.Children.Add(previewInfo);
-  var window=ToolWindow("Preparar retratos en lote",body);
-  var work=Path.Combine(Path.GetTempPath(),"FMHub","portraits-batch",Guid.NewGuid().ToString("N"));Directory.CreateDirectory(work);
-  List<BatchPortraitItem> items=[];Process? worker=null;CancellationTokenSource? cts=null;bool busy=false;bool processed=false;
-  void RefreshExportState(){export.IsEnabled=!busy&&processed&&items.Any(i=>i.Included&&!string.IsNullOrEmpty(i.PreviewPath));}
-  void Busy(bool value){busy=value;pickFiles.IsEnabled=pickFolder.IsEnabled=detect.IsEnabled=fallback.IsEnabled=remove.IsEnabled=grid.IsEnabled=!value;process.IsEnabled=!value&&items.Count>0;cancel.IsEnabled=value;RefreshExportState();}
+  AutomationProperties.SetName(batchPreview,"Vista previa del retrato seleccionado");AutomationProperties.SetAutomationId(batchPreview,"BatchPortraitPreview");
+  batchPanel.Children.Add(batchNote);batchPanel.Children.Add(sourceButtons);batchPanel.Children.Add(batchDetect);batchPanel.Children.Add(fallback);batchPanel.Children.Add(batchRemove);batchPanel.Children.Add(actionButtons);batchPanel.Children.Add(grid);batchPanel.Children.Add(batchPreview);batchPanel.Children.Add(previewInfo);
+
+  var singleWork=Path.Combine(Path.GetTempPath(),"FMHub","portraits",Guid.NewGuid().ToString("N"));Directory.CreateDirectory(singleWork);
+  var batchWork=Path.Combine(Path.GetTempPath(),"FMHub","portraits-batch",Guid.NewGuid().ToString("N"));Directory.CreateDirectory(batchWork);
+  string? prepared=null;Process? worker=null;CancellationTokenSource? cts=null;
+  List<BatchPortraitItem> items=[];bool singleBusy=false,batchBusy=false,processed=false;
+
+  void RefreshModeEnabled(){var anyBusy=singleBusy||batchBusy;singleTab.IsEnabled=batchTab.IsEnabled=!anyBusy;}
+  void ApplyMode(){var isBatch=batchTab.IsChecked==true;singlePanel.Visibility=isBatch?Visibility.Collapsed:Visibility.Visible;batchPanel.Visibility=isBatch?Visibility.Visible:Visibility.Collapsed;}
+  singleTab.Checked+=(_,_)=>ApplyMode();batchTab.Checked+=(_,_)=>ApplyMode();
+
+  void InvalidateSingle(){prepared=null;save.IsEnabled=false;}
+  void SetSingleBusy(bool value){singleBusy=value;choose.IsEnabled=prepare.IsEnabled=singleDetect.IsEnabled=singleRemove.IsEnabled=x.IsEnabled=y.IsEnabled=zoom.IsEnabled=!value;save.IsEnabled=!value&&prepared is not null;RefreshModeEnabled();}
+  void RefreshExportState(){export.IsEnabled=!batchBusy&&processed&&items.Any(i=>i.Included&&!string.IsNullOrEmpty(i.PreviewPath));}
+  void SetBatchBusy(bool value){batchBusy=value;pickFiles.IsEnabled=pickFolder.IsEnabled=batchDetect.IsEnabled=fallback.IsEnabled=batchRemove.IsEnabled=grid.IsEnabled=!value;process.IsEnabled=!value&&items.Count>0;cancel.IsEnabled=value;RefreshExportState();RefreshModeEnabled();}
+
+  choose.Click+=async(_,_)=>{
+   if(singleBusy||batchBusy)return;
+   var picker=new OpenFileDialog{Filter="Imágenes|*.png;*.jpg;*.jpeg;*.webp"};if(picker.ShowDialog(window)!=true)return;
+   InvalidateSingle();photo.Text=picker.FileName;
+   if(!string.Equals(Path.GetExtension(picker.FileName),".webp",StringComparison.OrdinalIgnoreCase))return;
+   SetSingleBusy(true);singleNote.Text="Convirtiendo WEBP a PNG…";
+   try{var r=await RunGraphicsJobAsync(singleWork,new{action="convert",photo=picker.FileName},60,p=>worker=p);photo.Text=r.GetProperty("png").GetString();singleNote.Text=r.GetProperty("message").GetString();}
+   catch(Exception ex){photo.Text="";singleNote.Text="No se pudo convertir la foto WEBP: "+ex.Message;}
+   finally{SetSingleBusy(false);}
+  };
+  singleDetect.Click+=(_,_)=>InvalidateSingle();singleRemove.Click+=(_,_)=>InvalidateSingle();x.ValueChanged+=(_,_)=>InvalidateSingle();y.ValueChanged+=(_,_)=>InvalidateSingle();zoom.ValueChanged+=(_,_)=>InvalidateSingle();
+  prepare.Click+=async(_,_)=>{if(singleBusy||batchBusy)return;InvalidateSingle();SetSingleBusy(true);singleNote.Text="Preparando retrato…";try{var r=await RunGraphicsJobAsync(singleWork,new{action="preview",photo=photo.Text,detect=singleDetect.IsChecked==true,remove_background=singleRemove.IsChecked==true,x=x.Value,y=y.Value,zoom=zoom.Value},90,p=>worker=p);prepared=r.GetProperty("preview").GetString();singlePreview.Source=ToolImage(prepared!);singleNote.Text=r.GetProperty("message").GetString();}catch(Exception ex){singleNote.Text=ex.Message;}finally{SetSingleBusy(false);}};
+  save.Click+=async(_,_)=>{
+   var trimmedId=uid.Text.Trim();
+   if(prepared is null||trimmedId.Length>12||!MappingEngine.IsValidId(trimmedId)){singleNote.Text="Confirmá un ID numérico positivo antes de guardar.";return;}
+   var picker=new SaveFileDialog{Title="Guardar retrato PNG",Filter="Imagen PNG|*.png",DefaultExt=".png",FileName=PackMerge.PortraitFileName(trimmedId),OverwritePrompt=true};
+   if(picker.ShowDialog(window)!=true)return;
+   SetSingleBusy(true);
+   try{await Task.Run(()=>PackMerge.ExportSinglePortrait(prepared,picker.FileName));singleNote.Text="Retrato guardado en "+picker.FileName;}
+   catch(Exception ex){singleNote.Text=ex.Message;}
+   finally{SetSingleBusy(false);}
+  };
+
   void LoadPaths(IEnumerable<string> paths){
    var exts=new HashSet<string>(StringComparer.OrdinalIgnoreCase){".png",".jpg",".jpeg",".webp"};
    items=paths.Where(p=>File.Exists(p)&&exts.Contains(Path.GetExtension(p))).Distinct(StringComparer.OrdinalIgnoreCase).Take(100).Select(p=>new BatchPortraitItem{SourcePath=p}).ToList();
-   processed=false;preview.Source=null;grid.ItemsSource=items;
-   note.Text=items.Count>0?$"Se cargaron {items.Count} fotos (máximo 100). Pulsá Procesar lote.":"No se encontraron imágenes PNG/JPG/WEBP.";
+   processed=false;batchPreview.Source=null;grid.ItemsSource=items;
+   batchNote.Text=items.Count>0?$"Se cargaron {items.Count} fotos (máximo 100). Pulsá Procesar lote.":"No se encontraron imágenes PNG/JPG/WEBP.";
    previewInfo.Text="Seleccioná una fila procesada para revisar su vista previa.";
-   Busy(false);
+   SetBatchBusy(false);
   }
   _batchLoader=LoadPaths;
   pickFiles.Click+=(_,_)=>{var picker=new OpenFileDialog{Filter="Imágenes|*.png;*.jpg;*.jpeg;*.webp",Multiselect=true};if(picker.ShowDialog(window)==true)LoadPaths(picker.FileNames);};
   pickFolder.Click+=(_,_)=>{var picker=new OpenFolderDialog{Title="Elegí una carpeta con retratos"};if(picker.ShowDialog(window)==true)LoadPaths(Directory.EnumerateFiles(picker.FolderName).OrderBy(f=>f,StringComparer.OrdinalIgnoreCase));};
-  grid.SelectionChanged+=(_,_)=>{if(grid.SelectedItem is BatchPortraitItem item){if(!string.IsNullOrEmpty(item.PreviewPath)&&File.Exists(item.PreviewPath)){preview.Source=ToolImage(item.PreviewPath);previewInfo.Text=$"{item.FileName} · {item.Status}";}else{preview.Source=null;previewInfo.Text=string.IsNullOrEmpty(item.Error)?item.Status:item.Error;}}};
+  grid.SelectionChanged+=(_,_)=>{if(grid.SelectedItem is BatchPortraitItem item){if(!string.IsNullOrEmpty(item.PreviewPath)&&File.Exists(item.PreviewPath)){batchPreview.Source=ToolImage(item.PreviewPath);previewInfo.Text=$"{item.FileName} · {item.Status}";}else{batchPreview.Source=null;previewInfo.Text=string.IsNullOrEmpty(item.Error)?item.Status:item.Error;}}};
   process.Click+=async(_,_)=>{
-   if(busy||items.Count==0)return;
-   cts=new();Busy(true);processed=false;preview.Source=null;note.Text=$"Procesando {items.Count} fotos…";
+   if(singleBusy||batchBusy||items.Count==0)return;
+   cts=new();SetBatchBusy(true);processed=false;batchPreview.Source=null;batchNote.Text=$"Procesando {items.Count} fotos…";
    try {
-    var r=await RunGraphicsJobAsync(work,new{action="batch",photos=items.Select(i=>i.SourcePath).ToArray(),detect=detect.IsChecked==true,fallback_manual=fallback.IsChecked==true,remove_background=remove.IsChecked==true},300,p=>worker=p,cts.Token);
+    var r=await RunGraphicsJobAsync(batchWork,new{action="batch",photos=items.Select(i=>i.SourcePath).ToArray(),detect=batchDetect.IsChecked==true,fallback_manual=fallback.IsChecked==true,remove_background=batchRemove.IsChecked==true},300,p=>worker=p,cts.Token);
     var parsed=r.GetProperty("items").EnumerateArray().ToList();
     for(int i=0;i<Math.Min(items.Count,parsed.Count);i++){
      var el=parsed[i];var item=items[i];
@@ -141,26 +167,26 @@ public partial class MainWindow {
      if(!string.IsNullOrEmpty(item.Error)){item.Status="Error: "+item.Error;item.Included=false;}
      else{var okDet=el.GetProperty("detected").GetBoolean();var fb=el.GetProperty("fallback").GetBoolean();item.Status=okDet?"Rostro detectado":(fb?"Encuadre centrado":"Encuadre manual");item.Included=true;}
     }
-    processed=true;grid.Items.Refresh();note.Text=r.GetProperty("message").GetString();
-   }catch(Exception ex){note.Text=ex.Message;}finally{cts?.Dispose();cts=null;Busy(false);}
+    processed=true;grid.Items.Refresh();batchNote.Text=r.GetProperty("message").GetString();
+   }catch(Exception ex){batchNote.Text=ex.Message;}finally{cts?.Dispose();cts=null;SetBatchBusy(false);}
   };
   cancel.Click+=(_,_)=>{cts?.Cancel();if(worker is not null&&!worker.HasExited)try{worker.Kill(true);}catch{}};
   export.Click+=async(_,_)=>{
-   if(busy)return;
+   if(singleBusy||batchBusy)return;
    grid.CommitEdit(DataGridEditingUnit.Cell,true);grid.CommitEdit(DataGridEditingUnit.Row,true);
    var selected=items.Where(i=>i.Included&&!string.IsNullOrEmpty(i.PreviewPath)).ToList();
-   if(selected.Count==0){note.Text="Incluí al menos un retrato procesado.";return;}
+   if(selected.Count==0){batchNote.Text="Incluí al menos un retrato procesado.";return;}
    var invalid=selected.FirstOrDefault(i=>i.ResourceId.Length>12||!MappingEngine.IsValidId(i.ResourceId));
-   if(invalid is not null){note.Text=$"Confirmá un ID numérico positivo válido para {invalid.FileName}.";return;}
-   if(selected.Select(i=>i.ResourceId).Distinct(StringComparer.OrdinalIgnoreCase).Count()!=selected.Count){note.Text="Hay IDs repetidos en el lote. Cada retrato incluido necesita un ID único.";return;}
+   if(invalid is not null){batchNote.Text=$"Confirmá un ID numérico positivo válido para {invalid.FileName}.";return;}
+   if(selected.Select(i=>i.ResourceId).Distinct(StringComparer.OrdinalIgnoreCase).Count()!=selected.Count){batchNote.Text="Hay IDs repetidos en el lote. Cada retrato incluido necesita un ID único.";return;}
    var picker=new OpenFolderDialog{Title="Elegí la carpeta que contendrá el nuevo pack de retratos"};if(picker.ShowDialog(window)!=true)return;
-   Busy(true);
+   SetBatchBusy(true);
    try {
     var output=Path.Combine(picker.FolderName,"FMHub-retratos-"+Guid.NewGuid().ToString("N")[..8]);
     var rows=selected.Select(i=>new GraphicRow{FullPath=i.PreviewPath,RelativePath=PackMerge.PortraitFileName(i.ResourceId),ResourceId=i.ResourceId,Preset=Presets.ByKey("face")}).ToList();
     await Task.Run(()=>PackMerge.Export(new(rows,[],0,[]),output,fileName:r=>PackMerge.PortraitFileName(r.ResourceId)));
-    note.Text=$"Pack con {rows.Count} retratos y config.xml guardado en "+output;
-   }catch(Exception ex){note.Text=ex.Message;}finally{Busy(false);}
+    batchNote.Text=$"Pack con {rows.Count} retratos y config.xml guardado en "+output;
+   }catch(Exception ex){batchNote.Text=ex.Message;}finally{SetBatchBusy(false);}
   };
   window.Closing+=(_,_)=>{_batchLoader=null;cts?.Cancel();if(worker is not null&&!worker.HasExited)try{worker.Kill(true);}catch{}};
   window.Show();

@@ -47,6 +47,10 @@ class HostLifecycleTests(unittest.TestCase):
         folder = self.enterContext(tempfile.TemporaryDirectory())
         process, ready = self.start(folder, os.getpid())
         address = self.wait_ready(process, ready)['url']
+        with urllib.request.urlopen(address + 'api/status?probe=1', timeout=5) as response:
+            probe = json.load(response)
+            self.assertEqual(probe['application'], 'Touchline')
+            self.assertIn('restoring', probe)
         with urllib.request.urlopen(address + 'api/status', timeout=5) as response:
             self.assertEqual(json.load(response)['application'], 'Touchline')
         request = urllib.request.Request(address + 'api/shutdown', data=b'{}',

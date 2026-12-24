@@ -18,7 +18,7 @@ def main():
         except importlib.metadata.PackageNotFoundError:
             print(distribution + ': FALTA')
             success = False
-    for name in ('web/index.html','web/app.js','fm_app/data/fm26_catalog.json','fm_app/data/fm26_es419.json'):
+    for name in ('web/index.html','web/modulos/app.js','fm_app/data/fm26_catalog.json','fm_app/data/fm26_es419.json'):
         exists = (root/name).is_file()
         print(name + ':', 'OK' if exists else 'FALTA')
         success = success and exists

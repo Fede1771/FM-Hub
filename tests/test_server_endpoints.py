@@ -52,7 +52,7 @@ class ServerEndpointsTest(unittest.TestCase):
         rejected.exception.close()
 
     def test_static_modules_served_and_paths_contained(self):
-        for path in ('/','/app.js','/api.js','/views.js','/session.js','/style.css','/favicon.ico','/fmhub.ico','/fmhub.png','/icons.js','/icons.css','/fluent/sprite.svg','/fluent/LICENSE.txt'):
+        for path in ('/','/modulos/app.js','/modulos/api.js','/modulos/views.js','/modulos/session.js','/estilos/style.css','/favicon.ico','/recursos/fmhub.ico','/recursos/fmhub.png','/modulos/icons.js','/estilos/icons.css','/fluent/sprite.svg','/fluent/LICENSE.txt'):
             with self.subTest(path=path):self.assertEqual(self.request(path)[0],200)
         status, sprite, headers = self.request('/fluent/sprite.svg')
         self.assertEqual(status, 200)

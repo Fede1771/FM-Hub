@@ -14,7 +14,7 @@ test('similitud respeta filtros y se conserva en vistas guardadas',async({page},
  await expect(page.getByRole('button',{name:'Alternativas similares',exact:true})).toBeVisible();
  await form.locator('[name="similar_uid"]').selectOption('');await form.locator('[name="max_value"]').fill('');await form.getByRole('button',{name:'Buscar perfiles'}).click();await page.getByRole('button',{name:'Alternativas similares',exact:true}).click();
  await expect(form.locator('[name="similar_uid"]')).toHaveValue('3');await expect(form.locator('[name="similar_mode"]')).toHaveValue('style');await expect(form.locator('[name="max_value"]')).toHaveValue('1200');
- await page.screenshot({path:`build/similarity-${info.project.name}.png`,fullPage:true});
+ await page.screenshot({path:info.outputPath('similarity.png'),fullPage:true});
 });
 test('empleados: CSV real, cobertura y pesos personalizados',async({page},info)=>{
  let releaseAnalyze;const analyzeReleased=new Promise(resolve=>releaseAnalyze=resolve);
@@ -26,7 +26,7 @@ test('empleados: CSV real, cobertura y pesos personalizados',async({page},info)=
  await page.locator('#staff-weights summary').click();await page.locator('[name="weight:judging_ability"]').fill('1');await page.locator('#staff-form button').click();await expect(page.getByRole('row').filter({hasText:'Ojeador sintético'})).toContainText('100');
  await page.locator('#staff-weights summary').click();await page.locator('#staff-team-settings summary').click();await page.locator('[name="team_roles"]').selectOption(['scout','physio']);await page.locator('[name="team_budget"]').fill('100');await page.locator('#staff-form button').click();
  await expect(page.getByRole('heading',{name:'Propuesta de cuerpo técnico',exact:true})).toBeVisible();await expect(page.locator('#content')).toContainText('Sin cubrir: Fisioterapeuta');await expect(page.locator('#staff-results')).toBeFocused();
- await page.screenshot({path:`build/staff-${info.project.name}.png`,fullPage:true});
+ await page.screenshot({path:info.outputPath('staff.png'),fullPage:true});
 });
 test('captura en vivo: estado, filtros y recuperación sin sustituir partida',async({page},info)=>{
  let requested=false;let viewCalls=0;const bodies=[];
@@ -41,5 +41,5 @@ test('captura en vivo: estado, filtros y recuperación sin sustituir partida',as
  await expect(page.locator('#live-search-form [name="query"]')).toHaveValue('Jugador');await expect(page.locator('#live-search-form [name="max_value"]')).toHaveValue('5000');
  await page.getByRole('button',{name:'Eliminar Sub-21 barato',exact:true}).click();
  await expect(page.getByRole('button',{name:'Sub-21 barato',exact:true})).toHaveCount(0);
- await expect(page.locator('#source-label')).not.toContainText('Club sintético');await page.screenshot({path:`build/live-${info.project.name}.png`,fullPage:true});
+ await expect(page.locator('#source-label')).not.toContainText('Club sintético');await page.screenshot({path:info.outputPath('live.png'),fullPage:true});
 });

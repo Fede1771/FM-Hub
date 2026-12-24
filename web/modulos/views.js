@@ -21,7 +21,7 @@ export function overview(state) {
   const youth = data.players.filter(p=>p.team_slot!==prefs.primary_slot);
   const urgentContracts = (data.contract_alerts || []).filter(a=>a.urgency==='danger');
   const coverage = data.contract_coverage || {total:data.players.length,evaluated:(data.contract_alerts||[]).length,unknown:Math.max(0,data.players.length-(data.contract_alerts||[]).length)};
-  const scoutingCount = (data.scouting || []).length;
+  const scoutingCount = data.scouting_source?.count ?? data.scouting_count ?? (data.scouting || []).length;
   const academyTrials = (analysis?.academy || []).filter(a=>a.action==='Probar con el primer equipo');
   const weakPos = first?.reinforcements?.[0]?.position_label || 'Plantilla balanceada';
 

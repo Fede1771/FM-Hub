@@ -1,4 +1,4 @@
-fmsave==0.18.0
+fmsave==0.24.0
 ortools==9.15.6755
 pywebview==6.2.1; sys_platform == "win32"
 

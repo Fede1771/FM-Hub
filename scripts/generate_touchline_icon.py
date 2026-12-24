@@ -240,12 +240,12 @@ if __name__ == "__main__":
     
     # 1. Save 1024x1024 and 512x512 high-res PNGs
     img_1024 = master.resize((1024, 1024), Image.Resampling.LANCZOS)
-    img_1024.save("web/touchline_1024.png", format="PNG", optimize=True)
-    img_1024.save("web/app_icon_1024.png", format="PNG", optimize=True)
+    img_1024.save("web/recursos/touchline_1024.png", format="PNG", optimize=True)
+    img_1024.save("web/recursos/app_icon_1024.png", format="PNG", optimize=True)
     
     img_512 = master.resize((512, 512), Image.Resampling.LANCZOS)
-    img_512.save("web/touchline_512.png", format="PNG", optimize=True)
-    img_512.save("web/app_icon.png", format="PNG", optimize=True)
+    img_512.save("web/recursos/touchline_512.png", format="PNG", optimize=True)
+    img_512.save("web/recursos/app_icon.png", format="PNG", optimize=True)
     
     # 2. Build multi-resolution ICO with all 10 standard Windows icon sizes
     sizes = [
@@ -262,7 +262,7 @@ if __name__ == "__main__":
     ]
     
     # Save both touchline.ico and app_icon.ico and favicon.ico
-    for target in ["web/touchline.ico", "web/app_icon.ico", "web/favicon.ico"]:
+    for target in ["web/recursos/touchline.ico", "web/recursos/app_icon.ico", "web/recursos/favicon.ico"]:
         img_512.save(target, format="ICO", sizes=sizes)
         print(f"Saved: {target} (contains {len(sizes)} resolutions)")
         
