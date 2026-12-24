@@ -186,8 +186,11 @@ class ImportTests(unittest.TestCase):
             slim=public_dataset(state.dataset)
             self.assertEqual(slim['scouting'],[])
             self.assertEqual(slim['scouting_count'],len(state.dataset['scouting']))
-            prog=AppState(state.storage,async_restore=True);self.addCleanup(prog.close)
-            self.assertTrue(prog.wait_restored(timeout=10))
-            self.assertIsNotNone(prog.dataset)
-            self.assertEqual(prog.dataset['id'],state.dataset['id'])
-            self.assertTrue(any(k[1]==next(iter(STYLES)) for k in prog.cache))
+            prog=AppState(state.storage,async_restore=True)
+            try:
+                self.assertTrue(prog.wait_restored(timeout=10))
+                self.assertIsNotNone(prog.dataset)
+                self.assertEqual(prog.dataset['id'],state.dataset['id'])
+                self.assertTrue(any(k[1]==next(iter(STYLES)) for k in prog.cache))
+            finally:
+                prog.close()
