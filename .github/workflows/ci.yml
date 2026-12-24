@@ -45,7 +45,7 @@ jobs:
             10.0.x
       - run: dotnet tool install --global wix --version 4.0.6
       - run: wix extension add -g WixToolset.UI.wixext/4.0.6
-      - run: python -B tools/build_installer.py --version 1.8.1
+      - run: python -B tools/build_installer.py --version 1.8.2
       - run: python -B tools/smoke_packaged.py dist/FMHub/analyzer/TouchlineBackend.exe
       - run: python -B tools/smoke_graphics.py --backend dist/FMHub/analyzer/TouchlineBackend.exe --output build/graphics-packaged-test
       - name: Ensure WebView2 Runtime
@@ -58,7 +58,7 @@ jobs:
             if ($setup.ExitCode -ne 0) { throw "WebView2 setup failed: $($setup.ExitCode)" }
           }
       - run: ./tools/verify_suite.ps1
-      - run: ./desktop/build.ps1 -RunTests -RunPerformanceTests -OutputDirectory build/portable-1.8.1
+      - run: ./desktop/build.ps1 -RunTests -RunPerformanceTests -OutputDirectory build/portable-1.8.2
       - uses: actions/upload-artifact@v4
         with:
           name: FMHub-Windows-MSI
