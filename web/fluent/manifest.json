@@ -168,11 +168,6 @@
       "sha256": "2070fcab73d7ec2c539d2c09d9955bc250e03663bd2c39ee60af6a7922ba90b8"
     },
     {
-      "name": "sparkle",
-      "source": "sparkle_24_regular.svg",
-      "sha256": "0f8ff7e31164c5119a5e70c4f25021ab11be149651d6e1caa4996217ebc96424"
-    },
-    {
       "name": "flash",
       "source": "flash_24_regular.svg",
       "sha256": "fbab718604280ffce974a47a3fa7e7bd26b49e26dbb7474719a4fe71161e0137"

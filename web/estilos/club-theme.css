@@ -27,10 +27,9 @@ body.sidebar-collapsed .appearance-label { display:none; }
 [data-club-theme] input:focus,[data-club-theme] select:focus,[data-club-theme] textarea:focus { border-color:var(--accent); }
 [data-club-theme] .notice:not(.warning):not(.danger) { background:var(--raised); border-color:var(--line); }
 [data-club-theme] .exec-card { background:var(--panel); border-color:var(--line); }
-[data-club-theme] .exec-card-match { background:linear-gradient(140deg,var(--club-selected),var(--panel)); border-color:var(--line); border-top-color:var(--accent); }
+[data-club-theme] .exec-card-match { background:var(--club-selected); border-color:var(--line); border-top-color:var(--accent); }
 [data-club-theme] .exec-card-match .exec-icon,
 [data-club-theme] .exec-card-match .exec-alert-box,
-[data-club-theme] .exec-card-match .exec-mini-stat,
 [data-club-theme] .exec-card-match .score-pill { background:var(--raised); color:var(--accent); border-color:var(--line); }
 [data-club-theme] .stat,[data-club-theme] .fixture-strip article,[data-club-theme] .football-stats article { background:var(--panel); border-color:var(--line); }
 [data-club-theme] .fixture-strip small,[data-club-theme] .football-stats span,[data-club-theme] .football-stats small { color:var(--muted); }

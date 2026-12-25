@@ -290,8 +290,7 @@ export async function openTacticalBoard(tactic, initialPhase, byId, showDialog) 
     <div class="tactical-board-dialog">
       <div class="tactical-board-header">
         <div>
-          <span class="eyebrow">Pizarra interactiva · Konva + Ola + gifenc</span>
-          <h2 id="dialog-title">${esc(tactic.name || 'Táctica actual')}</h2>
+          <h2 id="dialog-title">Pizarra táctica: ${esc(tactic.name || 'Táctica actual')}</h2>
           <p class="muted">Arrastrá cualquier ficha para ajustar el dibujo de la fase activa. Todo se exporta localmente.</p>
         </div>
       </div>
@@ -315,10 +314,18 @@ export async function openTacticalBoard(tactic, initialPhase, byId, showDialog) 
   const pngBtn = document.getElementById('tb-export-png');
   const gifBtn = document.getElementById('tb-export-gif');
 
+  const rootStyle = getComputedStyle(document.documentElement);
+  const accentColor = rootStyle.getPropertyValue('--accent').trim() || '#aef0d1';
+  const panelColor = rootStyle.getPropertyValue('--panel').trim() || '#0a1621';
+  const boardWidth = Math.min(PITCH_WIDTH, Math.max(280, (host.clientWidth || PITCH_WIDTH) - 12));
+  const boardHeight = Math.round(boardWidth * (PITCH_HEIGHT / PITCH_WIDTH));
+  const scale = boardWidth / PITCH_WIDTH;
   const stage = new Konva.Stage({
     container: host,
-    width: PITCH_WIDTH,
-    height: PITCH_HEIGHT,
+    width: boardWidth,
+    height: boardHeight,
+    scaleX: scale,
+    scaleY: scale,
   });
 
   const bgLayer = new Konva.Layer({ listening: false });
@@ -445,7 +452,7 @@ export async function openTacticalBoard(tactic, initialPhase, byId, showDialog) 
       width: 84,
       height: 28,
       cornerRadius: 5,
-      fill: 'rgba(10, 22, 33, 0.9)',
+      fill: panelColor,
       stroke: 'rgba(148, 163, 184, 0.35)',
       strokeWidth: 1,
     });
@@ -470,7 +477,7 @@ export async function openTacticalBoard(tactic, initialPhase, byId, showDialog) 
       align: 'center',
       text: `${roleLabel}${scoreVal != null ? ' · ' + number(scoreVal, 0) : ''}`,
       fontSize: 9,
-      fill: '#99f6e4',
+      fill: accentColor,
       wrap: 'none',
     });
 

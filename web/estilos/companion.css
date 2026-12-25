@@ -75,6 +75,11 @@
   flex-direction: column;
   gap: 10px;
 }
+.companion-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
 .companion-check-item {
   display: flex;
   align-items: flex-start;
@@ -84,7 +89,7 @@
   border-radius: 8px;
   padding: 12px;
   cursor: pointer;
-  transition: all .15s ease;
+  transition: background-color .15s ease, border-color .15s ease, opacity .15s ease;
 }
 .companion-check-item:hover {
   background: #142535;
@@ -137,24 +142,13 @@
   line-height: 1.35;
 }
 
-.companion-actions-grid {
+.companion-footer {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.companion-actions-grid button {
-  width: 100%;
-  text-align: center;
-  padding: 10px 14px;
-  font-size: .85rem;
-}
-.companion-hint {
-  background: #0c1822;
-  border-radius: 6px;
-  padding: 8px 10px;
-  color: var(--muted);
-  font-size: .75rem;
-  line-height: 1.35;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid #1a2c3b;
+  flex-wrap: wrap;
 }
 
 /* Standalone popout styling */

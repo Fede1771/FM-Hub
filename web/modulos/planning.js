@@ -107,7 +107,7 @@ export function planningController({state,render,toast,showDialog,refresh,saveCu
       showDialog(`<h2 id="dialog-title">Renombrar escenario</h2><form id="scenario-rename-form"><input type="hidden" name="scenario_id" value="${esc(scenario.id)}"><label>Nombre<input name="name" required maxlength="60" value="${esc(scenario.name)}"></label><button class="button primary">Guardar nombre</button></form>`);return true;
     }
     if(name==='delete-scenario'&&scenario){
-      showDialog(`<h2 id="dialog-title">Quitar escenario</h2><p>Se quitará ${esc(scenario.name)} de los escenarios guardados.</p><div class="actions"><button class="button" data-action="confirm-delete-scenario" data-id="${esc(scenario.id)}">Quitar escenario</button><button class="button" data-action="close-dialog">Cancelar</button></div>`);return true;
+      showDialog(`<h2 id="dialog-title">Quitar escenario</h2><p>Se quitará ${esc(scenario.name)} de los escenarios guardados.</p><div class="actions"><button class="button danger" data-action="confirm-delete-scenario" data-id="${esc(scenario.id)}">Quitar escenario</button><button class="button" data-action="close-dialog">Cancelar</button></div>`);return true;
     }
     if(name==='confirm-delete-scenario'&&scenario){
       const data=state.data,value=await post('/api/planning',{action:'delete_scenario',scenario_id:scenario.id},data);

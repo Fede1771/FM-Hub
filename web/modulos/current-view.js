@@ -441,7 +441,7 @@ export function currentView(state) {
     ${(stored.records.find(r=>r.id===d.stored_id)?.decode_warnings||[]).length?`<details class="notice warning"><summary>Hay roles o puestos pendientes de confirmar</summary><ul>${stored.records.find(r=>r.id===d.stored_id).decode_warnings.map(w=>`<li>${esc(w)}</li>`).join('')}</ul></details>`:''}
     ${draftPitch(d,state.phase,state.byId,editor)}
     <div class="preview-actions-bar" style="margin-top:16px;display:flex;gap:10px;justify-content:flex-end;">
-      <button class="button primary" data-action="audit-current" ${d.lineup.filter(r=>r.uid).length!==11?'disabled':''}>Revisar mi táctica</button>
+      <button class="button primary" data-action="audit-current" ${state.currentBusy||d.lineup.filter(r=>r.uid).length!==11?'disabled':''}>${state.currentBusy?'Revisando…':'Revisar mi táctica'}</button>
     </div>
   </section>`:''}
 
@@ -519,7 +519,7 @@ export function currentView(state) {
       <label>Esquema / plantilla de posiciones <small>Aplicar una plantilla reemplaza posiciones, roles e instrucciones; conserva los jugadores por fila.</small><select id="current-formation" data-current="formation">${d.formation==='stored'?`<option value="stored" selected>Partida: ${esc(d.formation_ip)} → ${esc(d.formation_oop)}</option>`:''}${data.formations_catalog.map(f=>`<option value="${f.id}" ${d.formation===f.id?'selected':''}>${esc(f.name)} → ${esc(f.defensive)}</option>`).join('')}</select></label>
       <label>Objetivo para comparar el encaje<select id="current-style" data-current="style">${Object.entries(data.styles).map(([id,s])=>`<option value="${id}" ${d.style===id?'selected':''}>${esc(s.name)}</option>`).join('')}</select></label>
     </div>
-    <p class="muted">La plantilla facilita cargar las posiciones: no demuestra la formación del guardado. Las filas mantienen la identidad del jugador entre fases. Completá los roles faltantes según tu juego; no se reemplazan por los de mayor puntaje.</p>
+    <p class="muted">Cada línea conserva al jugador entre fases. Completá los roles faltantes según tu juego.</p>
     <div class="current-lineup">${d.lineup.map((row,index)=>{
       const ipRoleObj = editor.roles[row.ip_role];
       const oopRoleObj = editor.roles[row.oop_role];
@@ -656,8 +656,8 @@ export function currentView(state) {
 
       ${Array.isArray(editor.team_views_current) && editor.team_views_current.length ? `
         <details style="margin-bottom: 14px;">
-          <summary><svg class=\"fluent-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><use href=\"/fluent/sprite.svg#clipboardTaskList\"></use></svg> Registro empírico: 8 vistas y 29 estados de referencia</summary>
-          <p class="muted"><small>Estados observados directamente en la interfaz del juego durante el relevamiento de la táctica:</small></p>
+          <summary><svg class=\"fluent-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><use href=\"/fluent/sprite.svg#clipboardTaskList\"></use></svg> Referencia de instrucciones en FM</summary>
+          <p class="muted"><small>Estados observados en la interfaz del juego:</small></p>
           <div class="team-views-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px;">
             ${(() => {
               const grouped = {};
@@ -717,13 +717,13 @@ export function currentView(state) {
             return { ...o, disabled, reasonMsg };
           });
           const note = id === 'short_goalkeeper_distribution_oop'
-            ? ' <small style="color:var(--text-muted);">(Presionar salida rival)</small>'
+            ? ' <small style="color:var(--muted);">(Presionar salida rival)</small>'
             : id === 'dribbling_ip'
-            ? ' <small style="color:var(--text-muted);">(Compartido: Avance / Último tercio)</small>'
+            ? ' <small style="color:var(--muted);">(Compartido: Avance / Último tercio)</small>'
             : id === 'pressing_trap_oop'
-            ? ' <small style="color:var(--text-muted);">(Compartido: Presión alta / Bloque medio)</small>'
+            ? ' <small style="color:var(--muted);">(Compartido: Presión alta / Bloque medio)</small>'
             : id === 'gk_distribution_ip'
-            ? ' <small style="color:var(--text-muted);">(Destino colectivo único)</small>'
+            ? ' <small style="color:var(--muted);">(Destino colectivo único)</small>'
             : '';
           const teamOriginBadge = d.team[id]
             ? (d.team_sources?.[id] === 'save'

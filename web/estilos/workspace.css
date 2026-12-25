@@ -5,7 +5,6 @@
 .page-heading p { max-width: 64ch; }
 .eyebrow { letter-spacing: .12em; }
 .button { border-radius: 9px; }
-.button.primary { box-shadow: 0 8px 22px #aef0d11c; }
 .button.accent { background: #1b3a37; color: var(--accent); border-color: #3b7064; }
 .score, .score-pill, .stat > strong { font-variant-numeric: tabular-nums; }
 
@@ -18,11 +17,11 @@
 .exec-card {
   background: #12232d;
   border: 1px solid var(--line);
-  border-radius: 14px;
-  transition: border-color .15s ease, transform .15s ease;
+  border-radius: 12px;
+  transition: border-color .15s ease;
 }
-.exec-card:hover { border-color: #5e897d; box-shadow: none; transform: translateY(-2px); }
-.exec-card-match { background: linear-gradient(145deg, #183c37, #122930 70%); border-color: #487c6d; }
+.exec-card:hover { border-color: #5e897d; box-shadow: none; }
+.exec-card-match { background: #163132; border-color: #487c6d; }
 .exec-card-contracts, .exec-card-scouting, .exec-card-academy { border-top-width: 1px; }
 .exec-card-header { padding: 18px 20px 10px; border: 0; }
 .exec-card-title { align-items: flex-start; gap: 12px; }
@@ -151,25 +150,8 @@
 .result-heading { margin-top: 16px; }
 .decision-strip { margin: 10px 0 16px; }
 
-/* Market and roster share the same quieter surfaces and accent. */
-.scouting-banner-strip, .squad-overcrowding-panel { background: #11232c; border-color: var(--line); border-radius: 12px; }
-.scanner-icon {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
-  background: #1c3c35;
-  color: var(--accent);
-  font-size: 1.05rem;
-}
-.scouting-status-badge strong { color: var(--accent); }
-.scout-card { background: #12232d; border-color: var(--line); box-shadow: none; }
-.scout-card:hover { border-color: #5e897d; }
-.pos-badge-primary { color: var(--accent-ink); }
-.attr-chip { background: #1b3337; border-color: #345b58; color: #d3eadd; }
-.scout-card-verdict { background: #1b3436; }
-.verdict-icon { color: var(--accent); font-weight: 800; }
+/* Roster overcrowding panel uses shared quieter surfaces and accent. */
+.squad-overcrowding-panel { background: #11232c; border-color: var(--line); border-radius: 12px; }
 .overcrowding-card { background: #0f2028; border-color: var(--line); }
 
 @media (max-width: 1100px) {
@@ -179,7 +161,7 @@
 @media (max-width: 800px) {
   #sidebar { padding: 9px 18px; }
   .topbar { min-height: 58px; padding: 10px 18px; }
-  #source-label { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  #source-label { font-size: .75rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   main { padding: 16px 18px; }
   .page-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; margin-bottom: 12px; }
   .page-heading h1 { margin: 2px 0 0; }

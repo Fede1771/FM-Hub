@@ -9,7 +9,7 @@ export const navigation = {overview:'Centro del club',next:'Próximo partido',pe
 export const navIcons = Object.fromEntries(Object.entries({"overview": "apps", "next": "calendarCheckmark", "performance": "chartMultiple", "current": "sportSoccer", "tactics": "lightbulb", "contracts": "documentText", "scouting": "search", "staff":"peopleTeam", "live":"dataTrending", "squad": "peopleTeam", "academy": "hatGraduation", "loans": "arrowSwap", "method": "info", "comparison": "arrowSwap", "history": "dataTrending", "scenarios": "clipboardTaskList"}).map(([view,name])=>[view,icon(name,'nav-svg')]));
 
 export function welcome(state) {
-  return `<section class="welcome"><span class="eyebrow">Tu partida, en tu equipo</span><h1>Conocé tu plantel.<br><em>Encontrá tu plan de juego.</em></h1><p>Analizá tu club de Football Manager 27, compará diez esquemas y decidí con explicaciones para cada jugador.</p><button class="upload-drop" data-action="import"><span aria-hidden="true">↥</span><strong>Elegí o arrastrá tu partida .fm</strong><small>Hasta 400 MB · Procesamiento local</small></button><div class="welcome-steps"><p><b>01</b> Cargá tu partida</p><p><b>02</b> Confirmá los grupos del club</p><p><b>03</b> Compará tu once y sus alternativas</p></div><p class="muted">La partida original se conserva. FM Hub calcula un índice propio de encaje y no predice resultados de partidos.</p>${state.error?`<p class="notice warning">${esc(state.error)}</p><button class="button" data-action="reload">Reintentar conexión</button>`:''}<button class="text-button" data-action="sync">Configurar sincronización automática</button><button class="button" data-action="open-live">Leer el juego abierto</button></section>`;
+  return `<section class="start-screen"><h1>Conocé tu plantel. Encontrá tu plan de juego.</h1><p>Analizá tu club de Football Manager 27, compará diez esquemas y decidí con explicaciones para cada jugador.</p><button class="upload-drop" data-action="import"><span aria-hidden="true">${icon('arrowUpload')}</span><strong>Elegí o arrastrá tu partida .fm</strong><small>Hasta 400 MB · Procesamiento local</small></button><ol class="start-steps"><li>Cargá tu partida</li><li>Confirmá los grupos del club</li><li>Compará tu once y sus alternativas</li></ol><p class="muted">La partida original se conserva. FM Hub calcula un índice propio de encaje y no predice resultados de partidos.</p>${state.error?`<p class="notice warning">${esc(state.error)}</p><button class="button" data-action="reload">Reintentar conexión</button>`:''}<div class="actions"><button class="button" data-action="open-live">Leer el juego abierto</button><button class="text-button" data-action="sync">Configurar sincronización automática</button></div></section>`;
 }
 
 function stat(label,value,detail) { return `<article class="stat"><span>${label}</span><strong>${value}</strong><small>${detail}</small></article>`; }
@@ -17,19 +17,18 @@ function stat(label,value,detail) { return `<article class="stat"><span>${label}
 export function overview(state) {
   const {data,analysis,prefs} = state;
   const first = analysis?.tactics?.[0];
-  const senior = data.players.filter(p=>p.team_slot===prefs.primary_slot);
   const youth = data.players.filter(p=>p.team_slot!==prefs.primary_slot);
   const urgentContracts = (data.contract_alerts || []).filter(a=>a.urgency==='danger');
   const coverage = data.contract_coverage || {total:data.players.length,evaluated:(data.contract_alerts||[]).length,unknown:Math.max(0,data.players.length-(data.contract_alerts||[]).length)};
   const scoutingCount = data.scouting_source?.count ?? data.scouting_count ?? (data.scouting || []).length;
   const academyTrials = (analysis?.academy || []).filter(a=>a.action==='Probar con el primer equipo');
-  const weakPos = first?.reinforcements?.[0]?.position_label || 'Plantilla balanceada';
+  const weakPos = first?.reinforcements?.[0]?.position_label || (state.busy ? 'Calculando…' : 'Sin refuerzos urgentes');
 
   return `<div class="page-heading">
     <div>
-      <span class="eyebrow">Centro del club · ${esc(data.manager || 'Tu club')} · ${esc(date(data.date))}</span>
+      <span class="eyebrow">${esc(data.manager || 'Tu club')} · ${esc(date(data.date))}</span>
       <h1>${esc(data.club)}</h1>
-      <p>Tu plantel y las decisiones más relevantes, de un vistazo.</p>
+      <p>Tu plantel y las decisiones más relevantes.</p>
     </div>
   </div>
 
@@ -38,17 +37,15 @@ export function overview(state) {
     <article class="exec-card exec-card-match">
       <div class="exec-card-header">
         <div class="exec-card-title">
-          <span class="exec-icon" aria-hidden="true">01</span>
           <div>
             <h3>Resumen táctico del club</h3>
-            <small>${state.currentResult ? 'Once actual revisado · ' + esc(state.currentResult.name) : first ? 'Propuesta recomendada · ' + esc(first.name) : 'Táctica activa'}</small>
+            <small>${state.currentResult ? 'Once actual revisado: ' + esc(state.currentResult.name) : first ? 'Propuesta recomendada: ' + esc(first.name) : 'Táctica activa'}</small>
           </div>
         </div>
         <span class="score-pill">${state.currentResult ? number(state.currentResult.score) : first ? number(first.score) : '—'}<small>/100</small></span>
       </div>
       <div class="exec-card-body">
         <div class="exec-alert-box alert-match">
-          <span class="exec-alert-icon" aria-hidden="true">↗</span>
           <div>
             ${(() => {
               const audited = state.currentResult;
@@ -57,23 +54,22 @@ export function overview(state) {
                 return `<strong>${alerts.length} ${alerts.length === 1 ? 'ajuste táctico detectado' : 'ajustes tácticos detectados'}</strong>
                 <p>${esc(alerts.slice(0, 2).map(a => a.action || a.title).join('. '))}${alerts.length > 2 ? '…' : ''}</p>`;
               }
-              return `<strong>${audited?'Sin ajustes detectados':'Táctica actual sin revisar'}</strong>
-              <p>${audited?'No se detectaron ajustes con las reglas disponibles.':'Revisá tu once para obtener un diagnóstico de la táctica actual.'}</p>`;
+              return `<strong>${audited?'Sin ajustes detectados':state.busy?'Calculando propuestas…':'Táctica actual sin revisar'}</strong>
+              <p>${audited?'No se detectaron ajustes con las reglas disponibles.':state.busy?'Analizando el encaje de tu plantel.':'Revisá tu once para obtener un diagnóstico de la táctica actual.'}</p>`;
             })()}
           </div>
         </div>
       </div>
       <div class="exec-card-footer">
-        <button class="button primary" data-view="current">Ver mi táctica actual →</button>
+        <button class="button primary" data-view="current">Ver mi táctica actual</button>
       </div>
     </article>
 
     <article class="exec-card exec-card-contracts">
       <div class="exec-card-header">
         <div class="exec-card-title">
-          <span class="exec-icon" aria-hidden="true">02</span>
           <div>
-            <h3>Contratos & Fugas</h3>
+            <h3>Contratos</h3>
             <small>${coverage.evaluated} de ${coverage.total} contratos evaluados</small>
           </div>
         </div>
@@ -84,7 +80,6 @@ export function overview(state) {
       <div class="exec-card-body">
         ${urgentContracts.length ? `
           <div class="exec-alert-box alert-danger">
-            <span class="exec-alert-icon" aria-hidden="true">!</span>
             <div>
               <strong>${urgentContracts.length} futbolistas vencen en &lt; 10 meses</strong>
               <p>Riesgo de firma libre en enero (${esc(urgentContracts.slice(0, 2).map(a => a.player_name).join(', '))}${urgentContracts.length > 2 ? '…' : ''}).</p>
@@ -95,24 +90,21 @@ export function overview(state) {
         `}
       </div>
       <div class="exec-card-footer">
-        <button class="button" data-view="contracts">Gestionar contratos y renovaciones →</button>
+        <button class="button" data-view="contracts">Gestionar contratos</button>
       </div>
     </article>
 
     <article class="exec-card exec-card-scouting">
       <div class="exec-card-header">
         <div class="exec-card-title">
-          <span class="exec-icon" aria-hidden="true">03</span>
           <div>
-            <h3>Ojeo de Mercado</h3>
+            <h3>Ojeo</h3>
             <small>${scoutingCount} futbolistas evaluados en tu partida</small>
           </div>
         </div>
-        <span class="role-badge-subtle">Mercado FM27</span>
       </div>
       <div class="exec-card-body">
         <div class="exec-alert-box alert-info">
-          <span class="exec-alert-icon" aria-hidden="true">◎</span>
           <div>
             <strong>Puesto a reforzar: ${esc(weakPos)}</strong>
             <p>Futbolistas destacados de otros clubes con encaje /100 según tu estilo de juego.</p>
@@ -120,36 +112,28 @@ export function overview(state) {
         </div>
       </div>
       <div class="exec-card-footer">
-        <button class="button" data-view="scouting">Explorar Ojeo de Mercado (${scoutingCount}) →</button>
+        <button class="button" data-view="scouting">Explorar Ojeo (${scoutingCount})</button>
       </div>
     </article>
 
     <article class="exec-card exec-card-academy">
       <div class="exec-card-header">
         <div class="exec-card-title">
-          <span class="exec-icon" aria-hidden="true">04</span>
           <div>
-            <h3>Cantera y Cedidos</h3>
+            <h3>Cantera y cedidos</h3>
             <small>${data.loans.length} cedidos · ${youth.length} en inferiores</small>
           </div>
         </div>
-        <span class="extension-tag">${academyTrials.length} para prueba</span>
+        ${state.busy ? '' : `<span class="extension-tag">${academyTrials.length} para prueba</span>`}
       </div>
       <div class="exec-card-body">
-        <p class="muted">${academyTrials.length ? `Hay ${academyTrials.length} juveniles con nivel competitivo para probar en primera división.` : 'Plantel de juveniles y cedidos en seguimiento habitual.'}</p>
+        <p class="muted">${state.busy ? 'Evaluando juveniles y cedidos…' : academyTrials.length ? `Hay ${academyTrials.length} juveniles con nivel competitivo para probar en primera división.` : 'Plantel de juveniles y cedidos en seguimiento habitual.'}</p>
       </div>
       <div class="exec-card-footer">
-        <button class="button" data-view="academy">Ver cantera →</button>
-        <button class="button" data-view="loans">Ver cedidos →</button>
+        <button class="button" data-view="academy">Ver cantera</button>
+        <button class="button" data-view="loans">Ver cedidos</button>
       </div>
     </article>
-  </div>
-
-  <div class="stats-grid" style="margin-top: 18px;">
-    ${stat('Disponibles en el grupo principal',senior.filter(p=>!prefs.excluded.includes(p.uid)).length,`${senior.length} jugadores en ${esc(groupName(data,prefs,prefs.primary_slot))}`)}
-    ${stat('Mayor encaje del once',first?number(first.score):'—',first?`${esc(first.name)} · índice propio /100`:'Revisá el grupo principal')}
-    ${stat('Otros grupos',youth.length,'Reservas y juveniles, según tu configuración')}
-    ${stat('Cedidos',data.loans.length,'Alternativas para seguimiento')}
   </div>
 
   ${first?`<div class="section-heading" style="margin-top: 24px;"><h2>Las tres propuestas con mayor encaje</h2><span class="muted">Comparadas entre ${analysis.evaluated_formations} esquemas</span></div>${formationCards(analysis.tactics,null)}`:state.busy?`<div class="panel skeleton" role="status" aria-label="Calculando propuestas tácticas"><div class="skeleton-bar short"></div><div class="skeleton-bar medium"></div></div>`:''}`;
@@ -215,7 +199,7 @@ export function playerRows(state,kind) {
         ${topScorer ? `<div class="loan-summary-pill"><span class="loan-pill-title">Goleador cedido</span><strong>${esc(topScorer.name)}</strong><small>${topScorer.loan_stats.goals} goles · ${topScorer.loan_stats.appearances} PJ</small></div>` : ''}
         ${topRated ? `<div class="loan-summary-pill"><span class="loan-pill-title">Mejor calificación</span><strong>${esc(topRated.name)}</strong><small>Media ${number(topRated.loan_stats.average_rating, 2)} (${topRated.loan_stats.appearances} PJ)</small></div>` : ''}
       </div>
-      <div class="table-scroll"><table><caption>${rows.length} cedidos · “—” indica datos no disponibles</caption><thead><tr>${['Jugador','Club','Rol / Función','PJ','Goles','Asistencias','Minutos','Media','Fin del préstamo','Estado de repesca','Encaje'].map(x=>`<th scope="col">${x}</th>`).join('')}</tr></thead><tbody>${rows.map(p=>{
+      <div class="table-scroll"><table><caption>${rows.length} cedidos · “—” indica datos no disponibles</caption><thead><tr>${[['Jugador',0],['Club',0],['Rol / Función',0],['PJ',1],['Goles',1],['Asistencias',1],['Minutos',1],['Media',1],['Fin del préstamo',0],['Estado de repesca',0],['Encaje',1]].map(([x,n])=>`<th scope="col"${n?' class="num"':''}>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(p=>{
         const s=p.loan_stats||{};
         const prof=profiles[p.uid];
         const roleName=prof?.role_name || (p.natural_positions?.[0] ? pos(p.natural_positions[0]) : '—');
@@ -225,14 +209,14 @@ export function playerRows(state,kind) {
           <td>${playerButton(p)}</td>
           <td>${esc(s.club_name||p.club_name)}</td>
           <td><span class="role-badge-subtle">${esc(roleName)}</span></td>
-          <td>${number(s.appearances,0)}</td>
-          <td>${number(s.goals,0)}</td>
-          <td>${number(s.assists,0)}</td>
-          <td>${number(s.minutes,0)}</td>
-          <td>${isHighlight ? `<span class="rating-highlight">${number(s.average_rating,2)} <svg class=\"fluent-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><use href=\"/fluent/sprite.svg#sparkle\"></use></svg></span>` : number(s.average_rating,2)}</td>
+          <td class="num">${number(s.appearances,0)}</td>
+          <td class="num">${number(s.goals,0)}</td>
+          <td class="num">${number(s.assists,0)}</td>
+          <td class="num">${number(s.minutes,0)}</td>
+          <td class="num">${isHighlight ? `<span class="rating-highlight">${number(s.average_rating,2)}</span>` : number(s.average_rating,2)}</td>
           <td>${esc(date(s.loan_end||p.loan_end))}${win.months_remaining != null ? `<br><small class="muted">(${win.months_remaining} meses)</small>` : ''}</td>
           <td><span class="window-pill ${win.is_open ? 'window-open' : 'window-closed'}">${esc(win.badge || '—')}</span></td>
-          <td>${score(prof?.score)}</td>
+          <td class="num">${score(prof?.score)}</td>
         </tr>`;
       }).join('')}</tbody></table></div>`;
   }
@@ -244,13 +228,13 @@ export function playerRows(state,kind) {
     const benchSet = new Set(selectedTactic?.bench || []);
     const surplusMap = selectedTactic?.surplus_players || analysis?.surplus_players || {};
 
-    return `<div class="table-scroll"><table><caption>${rows.length} jugadores · Encaje individual en su mejor función y situación en la plantilla</caption><thead><tr>${['Jugador','Grupo','Mejor función','Situación en plantilla','Encaje','Pases','Técnica','Velocidad','Disponible'].map(x=>`<th scope="col">${x}</th>`).join('')}</tr></thead><tbody>${rows.map(p=>{
+    return `<div class="table-scroll"><table><caption>${rows.length} jugadores · Encaje individual en su mejor función y situación en la plantilla</caption><thead><tr>${[['Jugador',0],['Grupo',0],['Mejor función',0],['Situación en plantilla',0],['Encaje',1],['Pases',1],['Técnica',1],['Velocidad',1],['Disponible',0]].map(([x,n])=>`<th scope="col"${n?' class="num"':''}>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(p=>{
       const isExcluded = prefs.excluded.includes(p.uid);
       const prof = profiles[p.uid];
       const surplus = surplusMap[p.uid];
       let statusHtml;
       if (startersSet.has(p.uid)) {
-        statusHtml = '<span class="squad-status-badge starter" title="Titular en el once propuesto"><svg class=\"fluent-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><use href=\"/fluent/sprite.svg#sparkle\"></use></svg> Titular</span>';
+        statusHtml = '<span class="squad-status-badge starter" title="Titular en el once propuesto">Titular</span>';
       } else if (surplus) {
         if (surplus.action === 'loan') {
           statusHtml = `<span class="squad-status-badge loan" title="${esc(surplus.reason)}"><svg class=\"fluent-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><use href=\"/fluent/sprite.svg#arrowUpload\"></use></svg> Préstamo (${surplus.age}a)</span>`;
@@ -268,15 +252,14 @@ export function playerRows(state,kind) {
         <td>${esc(groupName(data,prefs,p.team_slot))}</td>
         <td>${esc(prof?.role_name)}</td>
         <td>${statusHtml}</td>
-        <td>${score(prof?.score)}</td>
-        <td>${p.attributes.passing}</td>
-        <td>${p.attributes.technique}</td>
-        <td>${p.attributes.pace}</td>
+        <td class="num">${score(prof?.score)}</td>
+        <td class="num">${p.attributes.passing}</td>
+        <td class="num">${p.attributes.technique}</td>
+        <td class="num">${p.attributes.pace}</td>
         <td><input id="available-${p.uid}" type="checkbox" data-available="${p.uid}" ${isExcluded ? '' : 'checked'} aria-label="Incluir a ${esc(p.name)} en las propuestas"></td>
       </tr>`;
     }).join('')}</tbody></table></div>`;
   }
-  return `<div class="table-scroll"><table><caption>${rows.length} jugadores · Encaje individual en su mejor función</caption><thead><tr>${['Jugador','Grupo','Mejor función','Encaje','Pases','Técnica','Velocidad','Disponible'].map(x=>`<th scope="col">${x}</th>`).join('')}</tr></thead><tbody>${rows.map(p=>`<tr class="${prefs.excluded.includes(p.uid)?'excluded':''}"><td>${playerButton(p)}</td><td>${esc(groupName(data,prefs,p.team_slot))}</td><td>${esc(profiles[p.uid]?.role_name)}</td><td>${score(profiles[p.uid]?.score)}</td><td>${p.attributes.passing}</td><td>${p.attributes.technique}</td><td>${p.attributes.pace}</td><td><input id="available-${p.uid}" type="checkbox" data-available="${p.uid}" ${prefs.excluded.includes(p.uid)?'':'checked'} aria-label="Incluir a ${esc(p.name)} en las propuestas"></td></tr>`).join('')}</tbody></table></div>`;
 }
 
 function squadOvercrowdingPanel(overcrowding, tactic) {
@@ -361,12 +344,12 @@ export function roster(state,kind) {
 
 export function methodology(state) {
   const m=state.data.methodology;
-  return `<div class="page-heading"><div><h1>Cómo se calcula</h1><p>Las reglas, los datos y sus límites.</p></div></div><section class="panel prose"><h2>Índice propio de FM Hub</h2><p>${esc(m.formula)}</p><p>El puntaje no es una probabilidad de victoria ni una calificación del motor de FM.</p><h3>Construcción del once y banco</h3><p>${esc(m.lineup)}</p><p>Las alertas de nivel comparan cada puesto con la media del once, con un margen de ocho puntos. La cobertura del banco usa familiaridad de ambas fases.</p><h3>Inferiores</h3><p>${esc(m.academy)}</p><h3>Lenguaje natural</h3><p>Se utilizan reglas de reconocimiento, negaciones y prioridades explícitas. La interpretación se muestra en Tácticas y puede corregirse mediante estilo, formación y ajustes de equipo.</p><h3>Datos y límites</h3><p>Se usan atributos visibles. La extracción realiza controles de estructura y rangos; eso no demuestra que cada dato coincida con la ficha del juego. La verificación de etiquetas se informa por rol.</p><p>Confirmá lesiones, sanciones, inscripción, familiaridad táctica, rival, carga de partidos y condiciones de repesca dentro de FM. No se exportan tácticas .fmf.</p><h3>Persistencia</h3><p>Las preferencias se conservan por club e identificador del manager; las copias de una misma carrera comparten configuración. Los resultados se invalidan con cada guardado y cambio de contexto.</p></section><details class="panel"><summary>Catálogo de roles de referencia y atributos (${Object.keys(m.roles).length} roles)</summary>${Object.values(m.roles).map(r=>`<details><summary>${esc(r.name)} [${esc(r.abbreviation||'ROL')}] · ${r.phase==='in_possession'?'Con posesión (CP)':'Sin posesión (SP)'}</summary><p>${esc(r.english)} · Posiciones: ${esc(r.positions.map(pos).join(', '))}</p>${r.subposition_rule ? `<p class="notice"><svg class=\"fluent-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><use href=\"/fluent/sprite.svg#shield\"></use></svg> Subpuesto: ${r.subposition_rule.min_central_defenders ? 'Requiere línea de al menos 3 centrales' : 'Requiere doble pivote'}</p>` : ''}${Array.isArray(r.behaviors) && r.behaviors.length ? `<p><strong>Comportamientos inherentes al rol:</strong></p><div class="role-behaviors-chips">${r.behaviors.map(b=>`<span class="behavior-chip"><svg class=\"fluent-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><use href=\"/fluent/sprite.svg#flash\"></use></svg> ${esc(b)}</span>`).join('')}</div>` : ''}<p><strong>Atributos requeridos:</strong> ${esc(Object.keys(r.weights).map(k=>state.data.attributes[k] || k).join(', '))}</p><p class="muted"><small>${r.key_attributes_ui_verified ? '<svg class=\"fluent-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><use href=\"/fluent/sprite.svg#checkmarkCircle\"></use></svg> Atributos clave cotejados en la interfaz de referencia' : '<svg class=\"fluent-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><use href=\"/fluent/sprite.svg#info\"></use></svg> Ponderación analítica propia de FM Hub (80/20), no del motor interno de FM'}</small></p><a href="${esc(r.source)}" target="_blank" rel="noreferrer">Fuente del rol ↗</a></details>`).join('')}</details>`;
+  return `<div class="page-heading"><div><h1>Cómo se calcula</h1><p>Las reglas, los datos y sus límites.</p></div></div><section class="panel prose"><h2>Índice propio de FM Hub</h2><p>${esc(m.formula)}</p><p>El puntaje no es una probabilidad de victoria ni una calificación del motor de FM.</p><h3>Construcción del once y banco</h3><p>${esc(m.lineup)}</p><p>Las alertas de nivel comparan cada puesto con la media del once, con un margen de ocho puntos. La cobertura del banco usa familiaridad de ambas fases.</p><h3>Inferiores</h3><p>${esc(m.academy)}</p><h3>Lenguaje natural</h3><p>Se utilizan reglas de reconocimiento, negaciones y prioridades explícitas. La interpretación se muestra en Propuestas y puede corregirse mediante estilo, formación y ajustes de equipo.</p><h3>Datos y límites</h3><p>Se usan atributos visibles. La extracción realiza controles de estructura y rangos; eso no demuestra que cada dato coincida con la ficha del juego. La verificación de etiquetas se informa por rol.</p><p>Confirmá lesiones, sanciones, inscripción, familiaridad táctica, rival, carga de partidos y condiciones de repesca dentro de FM. No se exportan tácticas .fmf.</p><h3>Persistencia</h3><p>Las preferencias se conservan por club e identificador del manager; las copias de una misma carrera comparten configuración. Los resultados se invalidan con cada guardado y cambio de contexto.</p></section><details class="panel"><summary>Catálogo de roles de referencia y atributos (${Object.keys(m.roles).length} roles)</summary>${Object.values(m.roles).map(r=>`<details><summary>${esc(r.name)} [${esc(r.abbreviation||'ROL')}] · ${r.phase==='in_possession'?'Con posesión (CP)':'Sin posesión (SP)'}</summary><p>${esc(r.english)} · Posiciones: ${esc(r.positions.map(pos).join(', '))}</p>${r.subposition_rule ? `<p class="notice"><svg class=\"fluent-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><use href=\"/fluent/sprite.svg#shield\"></use></svg> Subpuesto: ${r.subposition_rule.min_central_defenders ? 'Requiere línea de al menos 3 centrales' : 'Requiere doble pivote'}</p>` : ''}${Array.isArray(r.behaviors) && r.behaviors.length ? `<p><strong>Comportamientos inherentes al rol:</strong></p><div class="role-behaviors-chips">${r.behaviors.map(b=>`<span class="behavior-chip"><svg class=\"fluent-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><use href=\"/fluent/sprite.svg#flash\"></use></svg> ${esc(b)}</span>`).join('')}</div>` : ''}<p><strong>Atributos requeridos:</strong> ${esc(Object.keys(r.weights).map(k=>state.data.attributes[k] || k).join(', '))}</p><p class="muted"><small>${r.key_attributes_ui_verified ? '<svg class=\"fluent-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><use href=\"/fluent/sprite.svg#checkmarkCircle\"></use></svg> Atributos clave cotejados en la interfaz de referencia' : '<svg class=\"fluent-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><use href=\"/fluent/sprite.svg#info\"></use></svg> Ponderación analítica propia de FM Hub (80/20), no del motor interno de FM'}</small></p><a href="${esc(r.source)}" target="_blank" rel="noreferrer">Fuente del rol</a></details>`).join('')}</details>`;
 }
 
 export function playerDialog(state,id) {
   const p=state.byId.get(Number(id)), prof=state.analysis?.profiles[id];
-  if(!p||!prof) return '<h2>El jugador ya no está en este análisis</h2>';
+  if(!p||!prof) return '<h2 id="dialog-title">El jugador ya no está en este análisis</h2>';
   const tactic=state.prefs.formation==='auto'?state.analysis.requested_tactic||state.analysis.tactics[0]:state.simulation;
   const slot=state.view==='current'?state.currentResult?.lineup.find(x=>x.uid===p.uid):state.view==='tactics'?tactic?.lineup.find(x=>x.uid===p.uid):null;
   const a=state.analysis.academy.find(x=>x.uid===p.uid);
@@ -464,7 +447,7 @@ export function contractsView(state) {
             <article class="urgent-contract-card">
               <div class="urgent-card-top">
                 <div>
-                  <h3 class="urgent-player-name">${esc(a.player_name)}</h3>
+                  <h3 class="urgent-player-name">${p ? playerButton(p) : esc(a.player_name)}</h3>
                   <span class="tag">${p ? esc(groupName(data, prefs, p.team_slot)) : 'Plantilla'}</span>
                 </div>
                 <span class="urgent-badge-pill">${a.months_remaining==null?'Sin datos':a.months_remaining+' meses'}</span>
@@ -505,8 +488,8 @@ export function contractsView(state) {
             <th scope="col">Jugador</th>
             <th scope="col">Grupo</th>
             <th scope="col">Vence</th>
-            <th scope="col">Tiempo restante</th>
-            <th scope="col">Salario semanal</th>
+            <th scope="col" class="num">Tiempo restante</th>
+            <th scope="col" class="num">Salario semanal</th>
             <th scope="col">Opción extensión</th>
             <th scope="col">Estado y recomendación</th>
           </tr>
@@ -519,8 +502,8 @@ export function contractsView(state) {
                 <td>${p ? playerButton(p) : `<strong>${esc(a.player_name)}</strong>`}</td>
                 <td>${p ? esc(groupName(data, prefs, p.team_slot)) : '—'}</td>
                 <td>${esc(date(a.contract_end))}</td>
-                <td><span class="badge-time badge-${esc(a.urgency)}">${a.months_remaining==null?'Sin datos':a.months_remaining+' meses'}</span></td>
-                <td>${a.wage ? '€' + number(a.wage) : '—'}</td>
+                <td class="num"><span class="badge-time badge-${esc(a.urgency)}">${a.months_remaining==null?'Sin datos':a.months_remaining+' meses'}</span></td>
+                <td class="num">${a.wage ? '€' + number(a.wage) : '—'}</td>
                 <td>${a.has_extension_option ? '<span class="extension-tag"><svg class=\"fluent-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><use href=\"/fluent/sprite.svg#shield\"></use></svg> Opción del club</span>' : '<span class="muted">No</span>'}</td>
                 <td>
                   <div class="contract-rec-cell">
@@ -537,132 +520,6 @@ export function contractsView(state) {
   </section>`;
 }
 
-export function scoutingView(state) {
-  const {data} = state;
-  const scoutingList = data.scouting || [];
-  const sf = state.scoutingFilter || {position: 'all', query: '', sort: 'score'};
-
-  const positionsList = [
-    {id: 'all', label: 'Todos'},
-    {id: 'DFC', label: 'DFC'},
-    {id: 'DFI', label: 'DFI'},
-    {id: 'DFD', label: 'DFD'},
-    {id: 'MCD', label: 'MCD'},
-    {id: 'MC', label: 'MC'},
-    {id: 'MPC', label: 'MPC'},
-    {id: 'MPI', label: 'MPI'},
-    {id: 'MPD', label: 'MPD'},
-    {id: 'DLC', label: 'DLC'},
-    {id: 'POR', label: 'POR'}
-  ];
-
-  let filtered = scoutingList;
-  if (sf.position !== 'all') {
-    filtered = filtered.filter(p => p.position_primary === sf.position || (p.natural_positions && p.natural_positions.includes(sf.position)));
-  }
-  if (sf.query) {
-    const q = sf.query.toLowerCase();
-    filtered = filtered.filter(p => p.name.toLowerCase().includes(q) || (p.club_name && p.club_name.toLowerCase().includes(q)) || (p.best_role && p.best_role.toLowerCase().includes(q)));
-  }
-
-  filtered = [...filtered].sort((a, b) => {
-    if (sf.sort === 'age') return (a.age || 99) - (b.age || 99);
-    if (sf.sort === 'wage') return (a.wage || 9999999) - (b.wage || 9999999);
-    return (b.score || 0) - (a.score || 0);
-  });
-
-  return `<div class="page-heading">
-    <div>
-      <span class="eyebrow">Mercado de fichajes y Scouting FM27</span>
-      <h1>Ojeo de Mercado</h1>
-      <p>Futbolistas destacados de otros clubes en tu partida, analizados según su encaje táctico con tu idea de juego.</p>
-    </div>
-    <button class="button" data-action="export">Exportar análisis</button>
-  </div>
-
-  ${data.scouting_source?.legacy_available?'<p class="notice warning">Hay ojeo anterior sin carrera verificable. <button class="text-button" data-action="review-scouting">Revisar y vincular datos anteriores</button></p>':''}
-  <div class="scouting-banner-strip">
-    <div class="scouting-status-badge">
-      <span class="scanner-icon" aria-hidden="true">◎</span>
-      <div>
-        <strong>${scoutingList.length} jugadores disponibles para ojeo</strong>
-        <small>${esc(({snapshot:'Datos de esta importación',career_cache:'Datos anteriores de esta carrera',manual_link:'Datos vinculados manualmente · origen anterior sin verificar',unverified_legacy:'Datos anteriores pendientes de vincular',unavailable:'No hay ojeo verificable para esta carrera'})[data.scouting_source?.origin]||'Origen no verificado')} · ${esc(date(data.scouting_source?.date))}. Los datos de otras carreras no se reutilizan automáticamente.</small>
-      </div>
-    </div>
-  </div>
-
-  <section class="panel">
-    <div class="scouting-toolbar">
-      <div class="scouting-search-row">
-        <label class="search" style="flex:1">Buscar jugador o club<input id="scouting-search" type="search" placeholder="Nombre de jugador, club o función..." value="${esc(sf.query)}"></label>
-        <label>Ordenar<select id="scouting-sort">
-          <option value="score" ${sf.sort==='score'?'selected':''}>Mayor encaje táctico</option>
-          <option value="age" ${sf.sort==='age'?'selected':''}>Menor edad</option>
-          <option value="wage" ${sf.sort==='wage'?'selected':''}>Menor salario</option>
-        </select></label>
-      </div>
-      <div class="formation-pills" role="group" aria-label="Filtrar por posición">
-        ${positionsList.map(p => `
-          <button type="button" class="formation-pill ${sf.position===p.id?'active':''}" data-scout-position="${p.id}">${p.label}</button>
-        `).join('')}
-      </div>
-    </div>
-
-    <div class="scouting-grid">
-      ${filtered.length ? filtered.map(p => {
-        const natPos = (p.natural_positions || [p.position_primary]).map(pos).join(' · ');
-        const topAttrs = Object.entries(p.attributes || {})
-          .filter(([k, v]) => typeof v === 'number')
-          .sort((a, b) => b[1] - a[1])
-          .slice(0, 4)
-          .map(([k, v]) => `${data.attributes?.[k] || k}: ${v}`);
-
-        return `
-          <article class="scout-card">
-            <div class="scout-card-top">
-              <div>
-                <h3 class="scout-card-name">${esc(p.name)}</h3>
-                <div class="scout-card-sub">${p.age ?? '—'} años · ${esc(p.club_name)}</div>
-              </div>
-              <div class="scout-card-score">
-                ${score(p.score)}
-              </div>
-            </div>
-
-            <div class="scout-card-tags">
-              <span class="pos-badge-primary">${esc(pos(p.position_primary))}</span>
-              <span class="role-badge-subtle">${esc(p.best_role)}</span>
-              <small class="muted">${esc(natPos)}</small>
-            </div>
-
-            <div class="scout-card-attrs">
-              <span class="attrs-label">Atributos destacados:</span>
-              <div class="attr-chips">
-                ${topAttrs.map(a => `<span class="attr-chip">${esc(a)}</span>`).join('')}
-              </div>
-            </div>
-
-            <div class="scout-card-financials">
-              <span><strong>Salario:</strong> ${p.wage ? '€' + number(p.wage) + '/sem' : '—'}</span>
-              <span><strong>Contrato:</strong> ${p.contract_end ? esc(date(p.contract_end)) : '—'}</span>
-            </div>
-
-            <div class="scout-card-verdict">
-              <span class="verdict-icon" aria-hidden="true">↗</span>
-              <span class="verdict-text">Recomendado para reforzar el puesto de <strong>${esc(pos(p.position_primary))}</strong> como <em>${esc(p.best_role)}</em>.</span>
-            </div>
-          </article>
-        `;
-      }).join('') : `
-        <div class="scouting-empty">
-          <p class="empty">No se encontraron futbolistas con los filtros seleccionados.</p>
-        </div>
-      `}
-    </div>
-  </section>`;
-}
-
-
 export function companionView(state) {
   const {data, analysis, currentResult} = state;
   const isCurrent = state.view === 'current' && currentResult;
@@ -670,7 +527,7 @@ export function companionView(state) {
   const club = data?.club || 'Tu club';
   const formationName = isCurrent ? currentResult.name : (tactic?.name || state.prefs?.formation || '4-3-3');
   const styleName = isCurrent ? (data?.styles?.[currentResult.style]?.name || currentResult.style) : (data?.styles?.[state.prefs?.style]?.name || 'Posesión');
-  const contextTag = isCurrent ? 'MINI-HUD · MI TÁCTICA' : 'MINI-HUD · PROPUESTAS';
+  const contextTag = isCurrent ? 'Mi táctica' : 'Propuestas';
 
   const rawMentality = isCurrent
     ? (currentResult?.mentality || currentResult?.fm26_mentality || null)
@@ -719,10 +576,10 @@ export function companionView(state) {
     <div class="companion-shell">
       <div class="companion-header">
         <div class="companion-title-row">
-          <span class="companion-brand"><svg class=\"fluent-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><use href=\"/fluent/sprite.svg#flash\"></use></svg> FM HUB GUÍA PARA FM</span>
+          <span class="companion-brand">Guía para FM</span>
           <span class="companion-tag">${esc(contextTag)}</span>
         </div>
-        <h2>${esc(club)}</h2>
+        <h2 id="dialog-title">${esc(club)}</h2>
         <div class="companion-meta">
           <span class="meta-pill">${esc(formationName)}</span>
           <span class="meta-pill">${esc(styleName)}</span>

@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/Fede1771/FM-Hub/actions/workflows/ci.yml"><img src="https://github.com/Fede1771/FM-Hub/actions/workflows/ci.yml/badge.svg" alt="Verify and package FM Hub"></a>
-  <a href="https://github.com/Fede1771/FM-Hub/releases/latest"><img src="https://img.shields.io/badge/versi%C3%B3n-1.8.3-blue" alt="Versión 1.8.3"></a>
+  <a href="https://github.com/Fede1771/FM-Hub/releases/latest"><img src="https://img.shields.io/badge/versi%C3%B3n-1.8.4-blue" alt="Versión 1.8.4"></a>
   <img src="https://img.shields.io/badge/plataforma-Windows%20x64-0078D6" alt="Windows x64">
   <img src="https://img.shields.io/badge/stack-Python%20%2B%20.NET%2010%20%2B%20WebView2-2ea44f" alt="Python, .NET 10 y WebView2">
 </p>
@@ -105,7 +105,7 @@ node tests/browser.test.mjs
 
 # 4. Compilar instalador MSI en dist/FMHub-Setup.msi
 wix extension add WixToolset.UI.wixext/4.0.6
-.\.venv\Scripts\python.exe -B tools/build_installer.py --version 1.8.3
+.\.venv\Scripts\python.exe -B tools/build_installer.py --version 1.8.4
 .\tools\verify_suite.ps1
 ```
 
@@ -135,7 +135,7 @@ wix extension add WixToolset.UI.wixext/4.0.6
 ## Información adicional
 ---
 
-- [Notas de 1.8.3](docs/releases/1.8.3.md) · [Arquitectura](docs/arquitectura.md) · [Documentación original Config FM](desktop/README-CONFIG-ORIGINAL.md)
+- [Notas de 1.8.4](docs/releases/1.8.4.md) · [Arquitectura](docs/arquitectura.md) · [Documentación original Config FM](desktop/README-CONFIG-ORIGINAL.md)
 - [Sistema de diseño (`DESIGN.md`)](DESIGN.md) · [Producto (`PRODUCT.md`)](PRODUCT.md)
 
 ## Licencia

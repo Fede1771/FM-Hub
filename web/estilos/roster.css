@@ -93,7 +93,8 @@
   text-underline-offset: 3px;
 }
 
-.oc-candidate-name-row button.player-link:hover {
+.oc-candidate-name-row button.player-link:hover,
+.oc-candidate-name-row button.player-link:focus-visible {
   color: var(--accent);
   text-decoration-color: var(--accent);
 }
@@ -132,7 +133,7 @@
   padding: 1px 6px;
   border-radius: 4px;
   color: #cbd5e1;
-  font-family: monospace;
+  font-variant-numeric: tabular-nums;
 }
 
 .oc-reason {
@@ -207,7 +208,7 @@
 }
 
 .squad-status-badge.reserve {
-  color: #64748b;
+  color: var(--muted);
   font-size: 0.75rem;
 }
 

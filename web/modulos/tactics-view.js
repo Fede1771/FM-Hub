@@ -30,7 +30,7 @@ export function rolePlan(role) {
       return `<article class="instruction"><strong>${esc(i.property)}: ${esc(i.value ?? 'No asignado')} ${originBadge} ${statusBadge}</strong><p>${esc(i.reason)}</p><small>${esc(i.availability_source || '')}</small></article>`;
     }).join('')}
     ${role.unconfirmed_instructions?`<p class="muted">${role.unconfirmed_instructions} instrucciones de esta fase sin confirmar. Las que se muestran proceden de tu carga o de bloqueos comprobados del rol.</p>`:''}
-    <p>${esc(role.comparison)}</p><p class="muted">${esc(role.spanish_status)}</p><a href="${esc(role.source)}" target="_blank" rel="noreferrer">Referencia del rol ↗</a></details></section>`;
+    <p>${esc(role.comparison)}</p><p class="muted">${esc(role.spanish_status)}</p><a href="${esc(role.source)}" target="_blank" rel="noreferrer">Referencia del rol</a></details></section>`;
 }
 
 export function pitch(tactic, phase, byId) {
@@ -50,7 +50,7 @@ export function pitch(tactic, phase, byId) {
     ${tactic.lineup.map((l,index)=>{
       const p=byId.get(l.uid), role=l[key];
       const alertSev = adviceMap.get(l.uid);
-      const dot = alertSev ? `<span class="pitch-alert-dot dot-${esc(alertSev)}" title="Ajuste táctico"></span>` : '';
+      const dot = alertSev ? `<span class="pitch-alert-marker sev-${esc(alertSev)}" title="Ajuste táctico"></span>` : '';
       return `<button class="pitch-player ${role.position === 'GK' ? 'keeper' : ''}" data-player="${p.uid}" title="${esc(p.name)} · ${esc(role.name)}" style="left:${l[phase][0]}%;top:${l[phase][1]}%" aria-label="${esc(p.name)}, ${esc(role.name)}, encaje ${number(role.score)}">${dot}<span class="shirt" aria-hidden="true">${index+1}</span><span class="player-plate"><strong>${esc(p.name.split(' ').slice(-2).join(' '))}</strong><small><span>${esc(role.role_abbrev)}</span><b>${number(role.score,0)}</b></small></span></button>`;
     }).join('')}</div>`;
 }
@@ -174,7 +174,7 @@ export function tacticResult(tactic, state) {
         ${r.loan_recalls.length ? `
           <div class="recall-box">
             <div class="recall-box-header">
-              <span class="recall-tag"><svg class=\"fluent-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><use href=\"/fluent/sprite.svg#flash\"></use></svg> RECOMENDACIÓN DE REPESCA:</span>
+              <span class="recall-tag"><svg class=\"fluent-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><use href=\"/fluent/sprite.svg#flash\"></use></svg> Repesca sugerida</span>
               <span class="window-general-tag">${esc(r.loan_recalls[0]?.window?.badge || 'Calendario FM')}</span>
             </div>
             ${r.loan_recalls.map(c=>{
@@ -195,20 +195,20 @@ export function tacticResult(tactic, state) {
             }).join('')}
             <div class="recall-guide-box">
               <span class="recall-guide-icon"><svg class=\"fluent-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><use href=\"/fluent/sprite.svg#lightbulb\"></use></svg></span>
-              <small><strong>Atajo en FM:</strong> Perfil del jugador ➔ Menú 'Contrato' ➔ 'Repescar de cesión'. Si la opción está deshabilitada en el juego, la cesión no contempló repesca o la ventana está cerrada.</small>
+              <small><strong>Atajo en FM:</strong> Perfil &gt; Contrato &gt; Repescar de cesión. Si la opción está deshabilitada en el juego, la cesión no contempló repesca o la ventana está cerrada.</small>
             </div>
           </div>
         ` : `
           <div class="market-box">
-            <span class="market-tag"><svg class=\"fluent-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><use href=\"/fluent/sprite.svg#search\"></use></svg> BÚSQUEDA EN MERCADO / INFERIORES:</span>
+            <span class="market-tag"><svg class=\"fluent-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><use href=\"/fluent/sprite.svg#search\"></use></svg> Alternativas externas</span>
             <p>${esc(r.market_profile?.scouting_note || 'Revisá las inferiores y el mercado.')}</p>
           </div>
         `}
         ${r.scout_targets && r.scout_targets.length ? `
           <div class="market-scout-box">
             <div class="scout-box-header">
-              <span class="scout-tag"><svg class=\"fluent-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><use href=\"/fluent/sprite.svg#pin\"></use></svg> OBJETIVOS DE OJEO RECOMENDADOS EN TU PARTIDA:</span>
-              <button class="text-button" data-view="scouting" data-scout-pos="${esc(r.position)}">Ver en Ojeo →</button>
+              <span class="scout-tag"><svg class=\"fluent-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><use href=\"/fluent/sprite.svg#pin\"></use></svg> Objetivos en ojeo</span>
+              <button class="text-button" data-view="scouting" data-scout-pos="${esc(r.position)}">Ver en Ojeo</button>
             </div>
             <div class="scout-targets-list">
               ${r.scout_targets.map(st=>`

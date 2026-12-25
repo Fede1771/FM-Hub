@@ -11,10 +11,10 @@
 
 .checklist-status-pill {
   font-size: .76rem;
-  font-weight: 750;
+  font-weight: 600;
   padding: 4px 10px;
   border-radius: 999px;
-  transition: all .2s ease;
+  transition: background-color .2s ease, border-color .2s ease, color .2s ease;
 }
 
 .checklist-status-pill.status-pending {
@@ -27,36 +27,6 @@
   background: #0f3523;
   color: #34d399;
   border: 1px solid #166534;
-}
-
-.checklist-fm-clarification {
-  background: #081622;
-  border: 1px solid #1d405b;
-  border-radius: 6px;
-  padding: 10px 14px;
-  margin: 12px 0 16px 0;
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-}
-
-.checklist-fm-clarification .info-icon {
-  font-size: 1.2rem;
-  line-height: 1.2;
-}
-
-.checklist-fm-clarification strong {
-  display: block;
-  font-size: .84rem;
-  color: #38bdf8;
-  margin-bottom: 3px;
-}
-
-.checklist-fm-clarification p {
-  margin: 0;
-  font-size: .8rem;
-  color: #cbd5e1;
-  line-height: 1.4;
 }
 
 .check-top-line {
@@ -92,7 +62,7 @@
 }
 
 .checklist-complete-banner {
-  background: linear-gradient(135deg, #062b1b 0%, #0d3824 100%);
+  background: #0b3020;
   border: 1px solid #10b981;
   border-radius: 8px;
   padding: 14px 16px;
@@ -100,7 +70,12 @@
   display: flex;
   gap: 12px;
   align-items: center;
-  animation: fadeInBanner .3s ease-out;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .checklist-complete-banner {
+    animation: fadeInBanner .25s ease-out;
+  }
 }
 
 @keyframes fadeInBanner {
@@ -134,13 +109,6 @@
   margin-top: 14px;
   padding-top: 12px;
   border-top: 1px solid rgba(255,255,255,.06);
-  flex-wrap: wrap;
-}
-
-.checklist-actions-bar .bar-left,
-.checklist-actions-bar .bar-right {
-  display: flex;
-  gap: 8px;
   flex-wrap: wrap;
 }
 

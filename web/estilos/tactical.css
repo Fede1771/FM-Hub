@@ -33,19 +33,19 @@
   box-shadow: 0 4px 16px rgba(0,0,0,0.22);
 }
 .advice-card.severity-danger {
-  background: linear-gradient(135deg, rgba(255, 92, 106, 0.12) 0%, #111e2b 55%);
+  border-color: color-mix(in srgb, #ff5c6a 45%, #273b4d);
 }
 .advice-card.severity-warning {
-  background: linear-gradient(135deg, rgba(245, 166, 35, 0.12) 0%, #111e2b 55%);
+  border-color: color-mix(in srgb, #f5a623 45%, #273b4d);
 }
 .advice-card.severity-info {
-  background: linear-gradient(135deg, rgba(56, 189, 248, 0.12) 0%, #111e2b 55%);
+  border-color: color-mix(in srgb, #38bdf8 45%, #273b4d);
 }
 .advice-card.severity-success {
-  background: linear-gradient(135deg, rgba(52, 211, 153, 0.12) 0%, #111e2b 55%);
+  border-color: color-mix(in srgb, #34d399 45%, #273b4d);
 }
 .advice-card.severity-purple {
-  background: linear-gradient(135deg, rgba(192, 132, 252, 0.12) 0%, #111e2b 55%);
+  border-color: color-mix(in srgb, #c084fc 45%, #273b4d);
 }
 
 .advice-header {
@@ -57,10 +57,8 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.72rem;
-  font-weight: 750;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-size: 0.75rem;
+  font-weight: 600;
   padding: 3px 8px;
   border-radius: 5px;
   width: fit-content;
@@ -275,31 +273,7 @@
 }
 
 
-/* Quick Tactics and Formations Bar */
-.quick-panel {
-  padding: 14px 20px;
-  margin-bottom: 16px;
-  background: #12212d;
-  border-color: #2b4457;
-}
-.quick-tactics-bar {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.quick-formations-wrapper {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.quick-label {
-  font-size: .75rem;
-  font-weight: 750;
-  color: var(--accent);
-  text-transform: uppercase;
-  letter-spacing: .06em;
-}
+/* Filter pills (shared with Contracts) */
 .formation-pills {
   display: flex;
   gap: 6px;
@@ -315,7 +289,7 @@
   font-size: .82rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all .15s ease;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
 }
 .formation-pill:hover {
   background: #25445c;
@@ -326,26 +300,6 @@
   background: var(--accent);
   color: var(--accent-ink);
   border-color: var(--accent);
-  font-weight: 750;
-  box-shadow: 0 0 8px rgba(78, 222, 168, 0.4);
-}
-.quick-prompt-row {
-  display: flex;
-  gap: 10px;
-  align-items: stretch;
-}
-.quick-prompt-input {
-  flex: 1;
-  background: #0b1720;
-  border: 1px solid #325066;
-  border-radius: 6px;
-  padding: 10px 14px;
-  color: var(--text);
-  font-size: .9rem;
-}
-.quick-prompt-input:focus {
-  border-color: var(--accent);
-  outline: none;
 }
 
 /* Loan Tracker Summary & Highlights */
@@ -365,11 +319,9 @@
   gap: 2px;
 }
 .loan-pill-title {
-  font-size: .72rem;
-  text-transform: uppercase;
-  letter-spacing: .05em;
+  font-size: .78rem;
   color: var(--muted);
-  font-weight: 700;
+  font-weight: 600;
 }
 .loan-summary-pill strong {
   font-size: 1.25rem;
@@ -406,45 +358,33 @@
 }
 #current-editor-accordion summary {
   font-size: 1rem;
-  font-weight: 700;
-  color: #94a3b8;
+  font-weight: 600;
+  color: var(--muted);
 }
 #current-editor-accordion[open] summary {
   color: var(--accent);
   margin-bottom: 16px;
 }
 
-/* Pitch alert dots */
-.pitch-alert-dot {
+/* Pitch alert markers */
+.pitch-alert-marker {
   position: absolute;
   top: -2px;
   right: calc(50% - 22px);
   width: 10px;
   height: 10px;
-  border-radius: 50%;
+  border-radius: 3px;
   border: 2px solid #0f1c26;
   z-index: 2;
 }
-.dot-danger {
-  background: #ff5c6a;
-  box-shadow: 0 0 6px #ff5c6a;
-}
-.dot-warning {
-  background: #f5a623;
-  box-shadow: 0 0 6px #f5a623;
-}
-.dot-purple {
-  background: #c084fc;
-  box-shadow: 0 0 6px #c084fc;
-}
-.dot-info {
-  background: #38bdf8;
-  box-shadow: 0 0 6px #38bdf8;
-}
+.pitch-alert-marker.sev-danger { background: #ff5c6a; }
+.pitch-alert-marker.sev-warning { background: #f5a623; }
+.pitch-alert-marker.sev-purple { background: #c084fc; }
+.pitch-alert-marker.sev-info { background: #38bdf8; }
 
 /* Match Pre-flight Checklist */
 .match-checklist-card {
-  background: linear-gradient(135deg, #132738 0%, #0d1e2c 100%);
+  background: #12232d;
   border: 1px solid #2a4c68;
   border-radius: 10px;
   padding: 16px 20px;
@@ -475,16 +415,6 @@
   font-size: 0.8rem;
   display: block;
 }
-.checklist-badge {
-  font-size: 0.72rem;
-  font-weight: 750;
-  text-transform: uppercase;
-  background: #194a38;
-  color: #a7f3d0;
-  border: 1px solid #34d399;
-  border-radius: 4px;
-  padding: 3px 8px;
-}
 .checklist-items {
   display: flex;
   flex-direction: column;
@@ -499,7 +429,7 @@
   border-radius: 7px;
   padding: 10px 14px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 .checklist-item:hover {
   background: #1b354a;

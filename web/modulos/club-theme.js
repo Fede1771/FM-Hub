@@ -115,7 +115,7 @@ export function themeTokens(palette) {
   return {'--club-primary':p,'--club-secondary':palette.secondary,'--bg':bg,'--panel':panel,
     '--club-primary-ink':contrast(p,'#ffffff')>contrast(p,'#102030')?'#ffffff':'#102030',
     '--surface':mix('#15222f',p,.14),'--raised':raised,'--line':mix('#425262',p,.22),'--border':mix('#425262',p,.22),
-    '--muted':muted,'--accent':accent,'--accent-ink':contrast(accent,'#102030')>=4.5?'#102030':'#ffffff',
+    '--muted':muted,'--text-muted':muted,'--accent':accent,'--accent-ink':contrast(accent,'#102030')>=4.5?'#102030':'#ffffff',
     '--club-accent-hover':mix(accent,'#ffffff',.14),'--club-accent-active':mix(accent,bg,.08),
     '--club-selected':selected,'--club-input':mix(bg,panel,.45),'--club-aside':mix(bg,panel,.4),
     '--club-secondary-ink':readable(palette.secondary,panel)};

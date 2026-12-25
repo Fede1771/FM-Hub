@@ -27,7 +27,7 @@ import {disposeWidgets,mountWidgets,toggleColumn} from './widgets.js';
 import {currentView, freshDraft, storedDraft, reconcileCurrentDraft, isDraftComplete} from './current-view.js';
 import {reconcile, preferenceKey, contextKey} from './session.js';
 import {esc, date} from './format.js';
-import {navigation, navIcons, welcome, overview, tactics, contractsView, scoutingView, companionView, roster, methodology, playerRows, playerDialog, groupDialog, syncDialog} from './views.js';
+import {navigation, navIcons, welcome, overview, tactics, contractsView, companionView, roster, methodology, playerRows, playerDialog, groupDialog, syncDialog} from './views.js';
 import {capturePitchCoords, animatePitchPhaseTransition, openTacticalBoard} from './tactical-board.js';
 
 const $ = selector => document.querySelector(selector);
@@ -35,7 +35,7 @@ const gate = new RequestGate();
 const currentAuditGate = new RequestGate();
 const state = {data:null, analysis:null, simulation:null, byId:new Map(), prefs:null,
   view:'overview', phase:'ip', busy:false, uploadBusy:false, pendingUpload:false, error:'', connectionError:'',
-  currentDraft:null, currentResult:null, currentBusy:false, currentError:'', currentVersion:0, promptDraft:'', overrideDraft:{}, contractsFilter:{urgency:'all',query:''}, scoutingFilter:{position:'all',query:'',sort:'score'}, filters:{query:'',group:'all',order:'score'}, job:null, sync:null};
+  currentDraft:null, currentResult:null, currentBusy:false, currentError:'', currentVersion:0, promptDraft:'', overrideDraft:{}, contractsFilter:{urgency:'all',query:''}, filters:{query:'',group:'all',order:'score'}, job:null, sync:null};
 let trackedJob=null, loadVersion=0, saveQueue=Promise.resolve(), stopped=false;
 const handledJobs=new Set();
 const planning=planningController({state,render,toast,showDialog,refresh,saveCurrentDraft,loadDataset});
@@ -159,7 +159,7 @@ async function refresh() {
   if(!state.data) return;
   const data=state.data, prefs=structuredClone(state.prefs), request=gate.begin(data.id);
   const syncView=()=>{if(['staff','live','scouting','next','performance'].includes(state.view)){$('#content').setAttribute('aria-busy',String(state.busy));progress();}else render();};
-  state.busy=true;state.error='';state.analysis=null;state.simulation=null;syncView();
+  state.busy=true;state.error='';syncView();
   const body={dataset_id:data.id,...prefs};
   try {
     const analysis=await api('/api/analyze',{method:'POST',body,signal:request.signal});
@@ -342,10 +342,6 @@ async function action(name, button) {
     openTacticalBoard(activeTactic, state.phase, state.byId, showDialog);
     return;
   }
-  if(name==='popout-companion') {
-    window.open('/?companion=1#'+(state.view==='current'?'current':'tactics'),'FMHubCompanion','width=460,height=720,menubar=no,toolbar=no,location=no,status=no,resizable=yes');
-    return;
-  }
   if(name==='copy-match-instructions') {
     const isCurrent = state.view === 'current' && state.currentResult;
     const tactic = state.prefs?.formation==='auto' ? state.analysis?.requested_tactic||state.analysis?.tactics?.[0] : state.simulation;
@@ -356,7 +352,7 @@ async function action(name, button) {
       .filter(a => a.action)
       .map(a => `• ${a.title}: ${a.action} (${a.phase_label || (a.phase==='ip'?'Con posesión':a.phase==='oop'?'Sin posesión':'Equipo')})`);
     const text = [
-      `📋 FM HUB FM27 - AJUSTES PARA EL PARTIDO (${state.data?.club || 'Club'}):`,
+      `FM Hub FM27 - Ajustes para el partido (${state.data?.club || 'Club'}):`,
       `Esquema: ${nameLabel} | Estilo: ${styleLabel}`,
       '',
       ...(acts.length ? acts : ['• Confirmá el once titular y roles en FM.']),
@@ -413,7 +409,7 @@ async function action(name, button) {
     const result=await api('/api/sync/trigger',{method:'POST',body:{filename:filename==='auto'?null:filename}});
     trackedJob=result.job_id;state.uploadBusy=true;state.job={message:'Preparando sincronización…'};$('#dialog').close();progress();return;
   }
-  if(name==='apply-prompt'||name==='apply-quick-prompt') {
+  if(name==='apply-prompt') {
     state.prefs.prompt=state.promptDraft.trim();state.prefs.overrides={};return refresh();
   }
   if(name==='clear-prompt') {state.prefs.prompt='';state.promptDraft='';state.prefs.overrides={};return refresh();}
@@ -442,12 +438,18 @@ document.addEventListener('click',event=>{
     } catch (_) {}
     return;
   }
-  const button=event.target.closest('[data-action],[data-view],[data-player],[data-current-slot],[data-formation],[data-phase],[data-download-player],[data-contract-filter],[data-scout-position],[data-scout-pos]');
+  const button=event.target.closest('[data-action],[data-view],[data-player],[data-current-slot],[data-formation],[data-phase],[data-download-player],[data-contract-filter],[data-scout-pos]');
   if(!button)return;
   Promise.resolve().then(async()=>{
     if(button.dataset.contractFilter) {state.contractsFilter.urgency=button.dataset.contractFilter;render();return;}
-    if(button.dataset.scoutPosition) {state.scoutingFilter.position=button.dataset.scoutPosition;render();return;}
-    if(button.dataset.scoutPos) {state.scoutingFilter.position=button.dataset.scoutPos;state.view='scouting';location.hash='scouting';render();return;}
+    if(button.dataset.scoutPos) {
+      state.marketFilters = { ...(state.marketFilters || {query:'',position:'all',age_min:16,age_max:40,max_wage:'',max_value:'',style:state.prefs.style,similar_uid:'',similar_mode:'level'}), position: button.dataset.scoutPos };
+      state.view='scouting';
+      location.hash='scouting';
+      render({focusHeading:true});
+      football.submit?.(document.getElementById('market-form'))?.catch(()=>{});
+      return;
+    }
     if(button.dataset.action)return action(button.dataset.action,button);
     if(button.dataset.view) {location.hash=button.dataset.view;if(state.view===button.dataset.view)navigate(button.dataset.view);return;}
     if(button.dataset.player)return showDialog(playerDialog(state,button.dataset.player));
@@ -479,9 +481,8 @@ document.addEventListener('input',event=>{
   if(input.closest('#club-theme-form')){appearance.preview(input.closest('form'));return;}
   football.capture(input.closest('form'));
   scout.capture(input.closest('form'));
-  if(input.id==='prompt-input'||input.id==='quick-prompt-input')state.promptDraft=input.value;
+  if(input.id==='prompt-input')state.promptDraft=input.value;
   if(input.id==='contracts-search') {state.contractsFilter.query=input.value;render();}
-  if(input.id==='scouting-search') {state.scoutingFilter.query=input.value;render();}
   if(input.id==='search') {state.filters.query=input.value;$('#results').innerHTML=playerRows(state,state.view);}
 });
 
@@ -563,7 +564,6 @@ document.addEventListener('change',event=>{
       }
       return;
     }
-    if(input.id==='scouting-sort') {state.scoutingFilter.sort=input.value;render();return;}
     if(input.id==='style-select') {state.prefs.style=input.value;state.prefs.prompt='';state.prefs.overrides={};await refresh();}
     if(input.id==='formation-select') {state.prefs.formation=input.value;await refresh();}
     if(input.dataset.override) {
@@ -614,7 +614,7 @@ document.addEventListener('keydown',event=>{
     try { localStorage.setItem(SIDEBAR_COLLAPSED_KEY, isCollapsed ? '1' : '0'); } catch (_) {}
     return;
   }
-if((event.target.id==='prompt-input'||event.target.id==='quick-prompt-input')&&event.key==='Enter'&&(event.ctrlKey||event.metaKey||event.target.id==='quick-prompt-input')){event.preventDefault();action('apply-prompt').catch(error=>toast(error.message,true));}});
+if(event.target.id==='prompt-input'&&event.key==='Enter'&&(event.ctrlKey||event.metaKey)){event.preventDefault();action('apply-prompt').catch(error=>toast(error.message,true));}});
 document.addEventListener('dragover',event=>{if(event.target.closest('.upload-drop')){event.preventDefault();event.target.closest('.upload-drop').classList.add('dragover');}});
 document.addEventListener('dragleave',event=>event.target.closest('.upload-drop')?.classList.remove('dragover'));
 document.addEventListener('drop',event=>{const drop=event.target.closest('.upload-drop');if(drop){event.preventDefault();drop.classList.remove('dragover');startImport(event.dataTransfer.files[0]);}});

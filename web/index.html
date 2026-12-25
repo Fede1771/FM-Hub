@@ -14,9 +14,9 @@
   <aside id="sidebar" hidden>
     <div class="sidebar-header">
       <button class="button menu-close" data-action="close-menu" aria-label="Cerrar navegación"><svg class="fluent-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/fluent/sprite.svg#dismiss"></use></svg></button>
-      <a class="brand" href="#overview" title="FM Hub · Football Intelligence">
+      <a class="brand" href="#overview" title="FM Hub">
         <span class="brand-mark" aria-hidden="true"><img src="/recursos/fmhub.png" width="38" height="38" alt=""></span>
-        <span class="brand-text">FM Hub<small>ANÁLISIS Y GRÁFICOS</small></span>
+        <span class="brand-text">FM Hub</span>
       </a>
       <button id="sidebar-toggle" class="sidebar-toggle-btn" type="button" aria-label="Alternar menú lateral" title="Colapsar menú (ganar espacio)">
         <svg class="fluent-icon toggle-svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/fluent/sprite.svg#panelLeftContract"></use></svg>
@@ -25,10 +25,6 @@
     <nav id="nav" aria-label="Navegación principal"></nav>
     <div class="sidebar-footer">
       <button type="button" class="appearance-button" data-action="club-theme" title="Colores del club" aria-label="Colores del club"><span class="appearance-swatch" aria-hidden="true"></span><span class="appearance-label">Colores del club</span></button>
-      <p class="local-badge" title="Tu partida, en tu equipo (Procesamiento local · FM27)">
-        <span class="badge-dot" aria-hidden="true">●</span>
-        <span class="badge-text">Tu partida, en tu equipo<small>Procesamiento local · FM27</small></span>
-      </p>
       <button class="text-button shutdown-btn" data-action="shutdown" title="Cerrar FM Hub">
         <svg class="fluent-icon nav-svg shutdown-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/fluent/sprite.svg#power"></use></svg>
         <span class="shutdown-text">Cerrar FM Hub</span>
@@ -36,9 +32,9 @@
     </div>
   </aside>
   <button class="menu-backdrop" data-action="close-menu" aria-label="Cerrar navegación" tabindex="-1" hidden></button>
-  <div class="main-shell"><header class="topbar"><button class="button menu-open-button" id="menu-open-button" data-action="open-menu" aria-controls="sidebar" aria-expanded="false" aria-label="Abrir navegación" hidden><svg class="fluent-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/fluent/sprite.svg#panelLeft"></use></svg></button><a class="mobile-brand" href="#overview">FM Hub</a><span id="source-label">Análisis local · FM27</span><div class="actions"><button class="button" id="sync-button" data-action="sync"><svg class="fluent-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/fluent/sprite.svg#arrowSync"></use></svg><span>Sincronización</span></button><button class="button" id="groups-button" data-action="groups" hidden><svg class="fluent-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/fluent/sprite.svg#peopleTeam"></use></svg><span>Grupos</span></button><button class="button accent" id="companion-button" data-action="companion" hidden title="Abrir mini-guía flotante para jugar en FM"><svg class="fluent-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/fluent/sprite.svg#bookOpen"></use></svg><span>Guía para FM</span></button><button class="button primary" data-action="import"><svg class="fluent-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/fluent/sprite.svg#arrowUpload"></use></svg><span>Importar partida</span></button><button class="button" data-action="shutdown" aria-label="Cerrar FM Hub"><svg class="fluent-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/fluent/sprite.svg#power"></use></svg><span>Salir</span></button></div></header>
+  <div class="main-shell"><header class="topbar"><button class="button menu-open-button" id="menu-open-button" data-action="open-menu" aria-controls="sidebar" aria-expanded="false" aria-label="Abrir navegación" hidden><svg class="fluent-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/fluent/sprite.svg#panelLeft"></use></svg></button><a class="mobile-brand" href="#overview">FM Hub</a><span id="source-label">Análisis local · FM27</span><div class="actions"><button class="button" id="sync-button" data-action="sync"><svg class="fluent-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/fluent/sprite.svg#arrowSync"></use></svg><span>Sincronización</span></button><button class="button" id="groups-button" data-action="groups" hidden><svg class="fluent-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/fluent/sprite.svg#peopleTeam"></use></svg><span>Grupos</span></button><button class="button accent" id="companion-button" data-action="companion" hidden title="Abrir mini-guía flotante para jugar en FM"><svg class="fluent-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/fluent/sprite.svg#bookOpen"></use></svg><span>Guía para FM</span></button><button class="button" data-action="import"><svg class="fluent-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/fluent/sprite.svg#arrowUpload"></use></svg><span>Importar partida</span></button></div></header>
   <div id="activity" class="activity" role="status" aria-live="polite" hidden><strong id="activity-text"></strong><progress id="activity-progress" max="100" aria-label="Progreso de la importación"></progress><small id="snapshot-note"></small></div>
-  <main id="content"><p class="empty" role="status">Preparando tu club…</p></main><footer>FM HUB <span>Índice propio de encaje · Recomendaciones para probar en FM27</span></footer></div>
+  <main id="content"><p class="empty" role="status">Preparando tu club…</p></main><footer>FM Hub · Análisis local (índices orientativos)</footer></div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <dialog id="dialog" aria-labelledby="dialog-title"><button id="dialog-close" class="dialog-close" aria-label="Cerrar ventana"><svg class="fluent-icon " viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/fluent/sprite.svg#dismiss"></use></svg></button><div id="dialog-body"></div></dialog>
   <input id="save-file" type="file" accept=".fm" hidden>
