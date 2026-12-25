@@ -158,9 +158,13 @@ class AppState:
                             self.dataset = data
                         self._restored.set()
                         for style in STYLES:
-                            if style == pref or self.closing.is_set():
+                            if self.closing.is_set():
+                                break
+                            if style == pref:
                                 continue
                             other = read_json(style_dir/f'{style}.json', None)
+                            if self.closing.is_set():
+                                break
                             if self._valid_style_result(other, style):
                                 self._normalize_style_result(other)
                                 with self.lock:
@@ -374,11 +378,11 @@ class AppState:
             logger.exception('Falló la importación')
 
     def close(self):
+        self.closing.set()
         self.scout_tools.close()
         self.planning_cache.reset(None)
-        self.closing.set()
         if self._restore_thread is not None and self._restore_thread.is_alive() and self._restore_thread is not threading.current_thread():
-            self._restore_thread.join(timeout=5)
+            self._restore_thread.join(timeout=15)
         with self.lock:
             process = self.process
         if process is not None and process.poll() is None:

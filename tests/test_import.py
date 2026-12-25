@@ -175,22 +175,26 @@ class ImportTests(unittest.TestCase):
 
     def test_progressive_style_cache_and_public_dataset(self):
         from fm_app.server import public_dataset
-        with TemporaryDirectory() as tmp:
+        with TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             state=self.state(tmp);job='a'*32;folder=state.store.folder(job)
-            write_snapshot(folder/'output')
-            with patch.object(state,'_extract'):
-                state.import_save(job,folder/'save.fm',folder)
-            self.assertTrue((folder/'output/analysis_meta.json').is_file())
-            for style in STYLES:
-                self.assertTrue((folder/'output/analysis_styles'/f'{style}.json').is_file())
-            slim=public_dataset(state.dataset)
-            self.assertEqual(slim['scouting'],[])
-            self.assertEqual(slim['scouting_count'],len(state.dataset['scouting']))
-            prog=AppState(state.storage,async_restore=True)
             try:
-                self.assertTrue(prog.wait_restored(timeout=10))
-                self.assertIsNotNone(prog.dataset)
-                self.assertEqual(prog.dataset['id'],state.dataset['id'])
-                self.assertTrue(any(k[1]==next(iter(STYLES)) for k in prog.cache))
+                write_snapshot(folder/'output')
+                with patch.object(state,'_extract'):
+                    state.import_save(job,folder/'save.fm',folder)
+                self.assertTrue((folder/'output/analysis_meta.json').is_file())
+                for style in STYLES:
+                    self.assertTrue((folder/'output/analysis_styles'/f'{style}.json').is_file())
+                slim=public_dataset(state.dataset)
+                self.assertEqual(slim['scouting'],[])
+                self.assertEqual(slim['scouting_count'],len(state.dataset['scouting']))
+                prog=AppState(state.storage,async_restore=True)
+                try:
+                    self.assertTrue(prog.wait_restored(timeout=10))
+                    self.assertIsNotNone(prog.dataset)
+                    self.assertEqual(prog.dataset['id'],state.dataset['id'])
+                    self.assertTrue(any(k[1]==next(iter(STYLES)) for k in prog.cache))
+                finally:
+                    prog.close()
+                self.assertFalse(prog._restore_thread.is_alive())
             finally:
-                prog.close()
+                state.close()
