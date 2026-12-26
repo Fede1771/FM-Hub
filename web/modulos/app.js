@@ -637,9 +637,24 @@ $('#dialog').addEventListener('click',event=>{if(event.target===$('#dialog'))$('
 window.addEventListener('hashchange',()=>navigate(location.hash.slice(1)==='simulator'?'tactics':location.hash.slice(1)));
 window.addEventListener('beforeunload',()=>{stopped=true;gate.invalidate();appearance.stop();});
 
+async function waitForInitialRestore() {
+  const content=$('#content');
+  for(let seconds=0;seconds<90;seconds++) {
+    const probe=await api('/api/status?probe=1',{timeout:8000});
+    if(!probe.restoring) {content.removeAttribute('aria-busy');return;}
+    if(seconds===0) {
+      content.setAttribute('aria-busy','true');
+      content.innerHTML='<section class="panel" role="status"><h1>Restaurando la última partida…</h1><p>El análisis local se está preparando. Esta pantalla se actualizará automáticamente.</p></section>';
+    }
+    await new Promise(resolve=>setTimeout(resolve,1000));
+  }
+  throw new Error('La restauración tardó demasiado. Cerrá FM Hub y volvé a abrirlo, o reintentá la carga.');
+}
+
 async function bootstrap() {
   try {
     state.error='';
+    await waitForInitialRestore();
     const [status,data,savedPrefs]=await Promise.all([api('/api/status'),api('/api/data'),api('/api/preferences').catch(()=>null)]);
     state.sync=status.sync;
     if(status.active_job){trackedJob=status.active_job.job_id;state.uploadBusy=true;state.job=status.active_job;}
@@ -647,7 +662,15 @@ async function bootstrap() {
     state.view=navigation[location.hash.slice(1)]?location.hash.slice(1):location.hash==='#simulator'?'tactics':'overview';
     await loadDataset(data,savedPrefs);
     if(status.restore_error)toast(status.restore_error,true);
-  } catch(error) {state.error=error.message;render();}
+  } catch(error) {
+    state.error=error.message;
+    if(state.data) render();
+    else {
+      const content=$('#content');
+      content.removeAttribute('aria-busy');
+      content.innerHTML=`<section class="panel notice warning" role="alert"><h1>No se pudo iniciar el Analizador</h1><p>${esc(error.message)}</p><button class="button" data-action="reload">Reintentar</button></section>`;
+    }
+  }
 }
 
 await bootstrap();

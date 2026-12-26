@@ -179,9 +179,27 @@ public partial class MainWindow
                 if (Uri.TryCreate(e.Uri, UriKind.Absolute, out var destination) && destination.GetLeftPart(UriPartial.Authority) != uri.GetLeftPart(UriPartial.Authority))
                 { e.Cancel = true; OpenExternal(e.Uri); }
             };
-            _analyzer.CoreWebView2.NavigationCompleted += (_, e) => {
-                if (e.IsSuccess) _analyzerMessage!.Visibility = Visibility.Collapsed;
-                else ShowAnalyzerError("No se pudo cargar el Analizador. Reintentá para volver a abrirlo.");
+            var analyzerView = _analyzer;
+            _analyzer.CoreWebView2.NavigationCompleted += async (_, e) => {
+                if (!e.IsSuccess) {
+                    ShowAnalyzerError("No se pudo cargar el Analizador. Reintentá para volver a abrirlo.");
+                    return;
+                }
+                try {
+                    for (var attempt = 0; attempt < 180; attempt++) {
+                        if (_suiteClosing || _closed || !ReferenceEquals(_analyzer, analyzerView)) return;
+                        var ready = await analyzerView.ExecuteScriptAsync(
+                            "document.querySelector('#content') !== null && document.querySelector('#content .skeleton') === null");
+                        if (ready == "true") { _analyzerMessage!.Visibility = Visibility.Collapsed; return; }
+                        if (attempt == 10) _analyzerStatus!.Text = "Restaurando la última partida… El Analizador se abrirá cuando termine.";
+                        await Task.Delay(500);
+                    }
+                    ShowAnalyzerError("El Analizador tardó demasiado en mostrar la partida. Reintentá la carga.");
+                }
+                catch (Exception) {
+                    if (!_suiteClosing && !_closed && ReferenceEquals(_analyzer, analyzerView))
+                        ShowAnalyzerError("No se pudo completar la carga del Analizador. Reintentá para recuperarlo.");
+                }
             };
             _analyzer.CoreWebView2.ProcessFailed += (_, _) => ShowAnalyzerError("No se pudo mantener abierta la vista del Analizador. Reintentá para recuperarla.");
             _analyzer.Source = uri;

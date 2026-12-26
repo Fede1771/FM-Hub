@@ -17,3 +17,5 @@ Resumen y planificación a 1440 y 420 px. Probá cambios de color del club y tec
 [Cierre de hallazgos de Rendimiento · 24 de diciembre](visits/2026-12-24-0130-cierre-rendimiento.md). Se corrigieron la leyenda móvil, el objetivo del checkbox y la explicación de cobertura y muestra; se probó una partida real y una plantilla sintética numerosa.
 
 [Compatibilidad de partidas · 24 de diciembre](visits/2026-12-24-0200-compatibilidad-partidas.md). Se actualizó el lector y se verificaron cuatro partidas FM27 de dos builds con extracción completa, calendario e informes vinculados.
+
+[Inicio del Analizador · 26 de diciembre](visits/2026-12-26-inicio-analizador.md). La restauración informa el estado y el host espera contenido listo; comprobado en escritorio, móvil y suite WPF.
