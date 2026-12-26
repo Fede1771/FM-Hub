@@ -96,7 +96,7 @@ form { display: grid; gap: 20px; }
 .skeleton-bar.short { width: 38%; height: 18px; }
 .skeleton-bar.medium { width: 68%; }
 .skeleton-pitch-box {
-  height: 280px;
+  height: min(60vh, 460px);
   border-radius: 10px;
   border: 1px solid #2b4858;
   background: linear-gradient(160deg, #152d2a 0%, #11232c 100%);

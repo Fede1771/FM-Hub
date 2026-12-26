@@ -16,7 +16,9 @@ def sanitize_dump(raw):
         # Irregular legacy names are mapped explicitly; hidden ability is discarded.
         for old,new in {'free_kicks':'free_kick_taking'}.items():
             if old in attrs:attrs[new]=attrs.pop(old)
-        players.append({'uid':int(p['id']),'name':str(p.get('name',''))[:160],'age':p.get('age'),'club_name':str(p.get('club',''))[:160],
+        name=str(p.get('name',''))[:160];club=str(p.get('club',''))[:160]
+        players.append({'uid':int(p['id']),'name':name,'age':p.get('age'),'club_name':club,
+          '_norm_search':normalized(name+' '+club),
           'wage':p.get('wage'),'transfer_value':p.get('value'),'positions':p.get('posArr',[]),'attributes':attrs})
     for p in raw.get('staff',[]):
         staff.append({'uid':int(p['id']),'name':str(p.get('name',''))[:160],'club_name':str(p.get('club',''))[:160],
@@ -112,12 +114,16 @@ class ScoutTools:
         wage=None if filters['max_wage']=='' else filters['max_wage']
         value=None if filters['max_value']=='' else filters['max_value']
         rows=[p for p in snap['players']
-              if (not query or query in normalized(p['name']+' '+p['club_name']))
+              if (not query or query in (p.get('_norm_search') or normalized(p['name']+' '+p['club_name'])))
               and (p['age'] is not None and p['age']<=age)
               and (position=='all' or position in p['positions'])
               and (wage is None or p['wage'] is not None and p['wage']<=wage)
               and (value is None or p.get('transfer_value') is not None and p['transfer_value']<=value)]
-        return {**status,'meta':snap['meta'],'rows':rows[:100],'count':len(rows),'retained':len(snap['players']),'total':snap['total_players'],'presets':presets}
+        offset=params.get('offset',0);limit=params.get('limit',100)
+        if type(offset) is not int or offset<0:raise ValueError('Desplazamiento inválido.')
+        if type(limit) is not int or not 1<=limit<=500:raise ValueError('Límite inválido.')
+        sliced=[{k:v for k,v in p.items() if k!='_norm_search'} for p in rows[offset:offset+limit]]
+        return {**status,'meta':snap['meta'],'rows':sliced,'count':len(rows),'offset':offset,'limit':limit,'has_more':offset+limit<len(rows),'retained':len(snap['players']),'total':snap['total_players'],'presets':presets}
     def staff(self,data,params):
         source=params.get('source','csv')
         if source=='live':

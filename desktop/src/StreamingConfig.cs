@@ -159,10 +159,31 @@ public static class StreamingConfig
             {
                 backup = path + ".bak-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fffffff");
                 File.Replace(temp, path, backup);
+                PruneBackups(path, keep: 10);
             }
             return backup;
         }
         finally { if (File.Exists(temp)) File.Delete(temp); }
+    }
+
+    private static void PruneBackups(string configPath, int keep)
+    {
+        try
+        {
+            var dir = Path.GetDirectoryName(configPath);
+            if (string.IsNullOrEmpty(dir)) return;
+            var prefix = Path.GetFileName(configPath) + ".bak-";
+            var old = new DirectoryInfo(dir)
+                .GetFiles(prefix + "*")
+                .OrderByDescending(f => f.LastWriteTimeUtc)
+                .Skip(keep);
+            foreach (var file in old)
+            {
+                try { file.Delete(); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            }
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
     }
 
     public static string Preview(string path, IReadOnlyList<MappingRecord> rows, bool merge, ConfigStamp expected,

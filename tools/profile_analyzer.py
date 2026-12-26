@@ -37,7 +37,9 @@ def main():
         samples = []
         for _ in range(7):
             start = time.perf_counter(); operation(); samples.append((time.perf_counter() - start) * 1000)
-        measurements[name] = {'median_ms':statistics.median(samples),'samples_ms':samples}
+        ordered = sorted(samples)
+        p95 = ordered[min(len(ordered) - 1, int(len(ordered) * 0.95))]
+        measurements[name] = {'median_ms': statistics.median(samples), 'p95_ms': p95, 'samples_ms': samples}
     profile_written = False
     if args.profile:
         from pyinstrument import Profiler

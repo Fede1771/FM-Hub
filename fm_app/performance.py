@@ -93,7 +93,7 @@ class PerformanceStore:
         ordered = sorted(value['matches'].values(), key=lambda r: (r['date'], r['id']))[-2000:]
         value['matches'] = {r['id']: r for r in ordered}
         if ordered:
-            atomic_json(self.path(data), value)
+            atomic_json(self.path(data), value, backup=True)
         return value
 
     def view(self, data, filters=None, interventions=()):

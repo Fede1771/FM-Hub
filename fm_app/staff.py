@@ -68,7 +68,10 @@ def staff_view(rows,params,source):
         results.append({**row,'score':score,'coverage':round(coverage*100,1),'missing':[k for k in weights if k not in known]})
     results.sort(key=lambda r:(-(r['score'] if r['score'] is not None else -1),r['name']))
     team=staff_team(rows,params) if params.get('team_roles') else None
-    return {'team':team,'rows':results[:500],'count':len(results),'source':source,'roles':{k:v[0] for k,v in ROLES.items()},'labels':LABELS,'weights':weights,
+    offset=params.get('offset',0);limit=params.get('limit',500)
+    if type(offset) is not int or offset<0:raise ValueError('Desplazamiento inválido.')
+    if type(limit) is not int or not 1<=limit<=500:raise ValueError('Límite inválido.')
+    return {'team':team,'rows':results[offset:offset+limit],'count':len(results),'offset':offset,'limit':limit,'has_more':offset+limit<len(results),'source':source,'roles':{k:v[0] for k,v in ROLES.items()},'labels':LABELS,'weights':weights,
       'limits':'Índice orientativo 0–100, no estrellas oficiales ni calidad garantizada de entrenamiento. Se exige 80 % del peso conocido. Los desconocidos no valen cero. Salarios y disponibilidad deben verificarse en FM.'}
 
 

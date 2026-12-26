@@ -42,9 +42,12 @@ def search_market(data, params):
     position, style = params.get('position', 'all'), params.get('style', 'possession')
     if style not in STYLES or position not in {'all', *POS_CODES_ES.values(), *POS_CODES_ES.keys(), 'DFI', 'DFD', 'MPC', 'MPI', 'MPD'}:
         raise ValueError('Posición o estilo desconocido.')
+    norm_query = normalized(query) if query else ''
+    aliases = {'DFI':'LTI','DFD':'LTD','MPC':'MP','MPI':'EXI','MPD':'EXD'}
+    requested = aliases.get(position, POS_CODES_ES.get(position, position))
     rows = []
     for original in data.get('scouting', []):
-        if query and normalized(query) not in normalized(original['name']+' '+str(original.get('club_name', ''))):
+        if norm_query and norm_query not in normalized(original['name']+' '+str(original.get('club_name', ''))):
             continue
         age = original.get('age')
         if age is None or not age_min <= age <= age_max:
@@ -54,8 +57,6 @@ def search_market(data, params):
         if max_value is not None and (original.get('transfer_value') is None or original['transfer_value'] > max_value):
             continue
         positions = set(original.get('natural_positions') or []) | {original.get('position_primary')}
-        aliases = {'DFI':'LTI','DFD':'LTD','MPC':'MP','MPI':'EXI','MPD':'EXD'}
-        requested = aliases.get(position, POS_CODES_ES.get(position, position))
         if position != 'all' and requested not in {aliases.get(p, POS_CODES_ES.get(p, p)) for p in positions}:
             continue
         row = dict(original)
@@ -73,8 +74,16 @@ def search_market(data, params):
         rows, similarity = rank_similar(data, rows, uid, params.get('similar_mode', 'level'))
     else:
         rows.sort(key=lambda r: (-(r.get('score') if r.get('score') is not None else -1), r['name']))
+    total = len(rows)
+    has_page = 'limit' in params or 'offset' in params
+    page_meta = {}
+    if has_page:
+        offset = integer(params.get('offset', 0), 'Desplazamiento', 0, 1000000)
+        limit = integer(params.get('limit', 100), 'Límite', 1, 500)
+        rows = rows[offset:offset+limit]
+        page_meta = {'total': total, 'offset': offset, 'limit': limit, 'has_more': offset + limit < total}
     return {'dataset_id': data['id'], 'career_id': data['career_id'], 'rows': rows,
-            'count': len(rows), 'similarity': similarity, 'source': data.get('scouting_source', {}), 'style': style,
+            'count': total, **page_meta, 'similarity': similarity, 'source': data.get('scouting_source', {}), 'style': style,
             'limits': 'El índice de mercado evalúa el encaje individual con posesión para el estilo elegido. Disponibilidad, conocimiento del ojeador, elegibilidad, precio negociado y moneda deben confirmarse en FM. Los importes conservan la unidad monetaria de los datos de origen.'}
 
 

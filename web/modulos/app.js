@@ -476,14 +476,27 @@ document.addEventListener('click',event=>{
   }).catch(error=>toast(error.message,true));
 });
 
+let searchDebounceTimer = null;
+let contractsDebounceTimer = null;
 document.addEventListener('input',event=>{
   const input=event.target;
   if(input.closest('#club-theme-form')){appearance.preview(input.closest('form'));return;}
   football.capture(input.closest('form'));
   scout.capture(input.closest('form'));
   if(input.id==='prompt-input')state.promptDraft=input.value;
-  if(input.id==='contracts-search') {state.contractsFilter.query=input.value;render();}
-  if(input.id==='search') {state.filters.query=input.value;$('#results').innerHTML=playerRows(state,state.view);}
+  if(input.id==='contracts-search') {
+    state.contractsFilter.query=input.value;
+    clearTimeout(contractsDebounceTimer);
+    contractsDebounceTimer=setTimeout(()=>render(),180);
+  }
+  if(input.id==='search') {
+    state.filters.query=input.value;
+    clearTimeout(searchDebounceTimer);
+    searchDebounceTimer=setTimeout(()=>{
+      const results=$('#results');
+      if(results)results.innerHTML=playerRows(state,state.view);
+    },180);
+  }
 });
 
 document.addEventListener('change',event=>{

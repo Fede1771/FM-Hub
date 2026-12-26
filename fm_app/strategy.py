@@ -62,7 +62,7 @@ class StrategyStore:
                 'recorded_at': datetime.now(timezone.utc).isoformat()})
         else:
             raise ValueError('Acción de planificación desconocida.')
-        atomic_json(self.path(data), value)
+        atomic_json(self.path(data), value, backup=True)
         return value
 
 

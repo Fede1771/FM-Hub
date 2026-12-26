@@ -34,7 +34,7 @@ class PlanningStore:
         return {**value, 'dataset_id': data['id']}
 
     def write(self, data, value):
-        atomic_json(self.path(data['career_id']), value)
+        atomic_json(self.path(data['career_id']), value, backup=True)
 
     def record(self, data):
         value = self.read(data)

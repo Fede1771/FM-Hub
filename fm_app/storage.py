@@ -41,9 +41,14 @@ STORAGE = DATA_DIR / 'imports'
 logger = logging.getLogger(__name__)
 
 
-def atomic_json(path, value):
+def atomic_json(path, value, *, backup=False):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
+    if backup and path.is_file():
+        try:
+            shutil.copy2(path, path.with_name(path.name + '.bak'))
+        except OSError:
+            logger.warning('No se pudo generar backup previo de %s', path.name)
     temporary = path.with_name(path.name + '.' + uuid.uuid4().hex + '.tmp')
     try:
         with temporary.open('w', encoding='utf-8') as stream:

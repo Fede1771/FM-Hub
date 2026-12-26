@@ -60,9 +60,13 @@ def main():
                                'burst_computations':after['computations']-before['computations'],
                                'burst_shared':after['shared']-before['shared'],
                                'retained_entries':after['entries'],'retained_key_and_result_bytes':after['bytes']})
+            warm_all=sorted(v for r in rounds for v in r['cached_http_ms'])
+            cold_all=sorted(r['cold_http_ms'] for r in rounds)
             report={'synthetic_only':True,'python':platform.python_version(),'rounds':rounds,
-                    'cold_median_ms':statistics.median(r['cold_http_ms'] for r in rounds),
-                    'cached_median_ms':statistics.median(v for r in rounds for v in r['cached_http_ms']),
+                    'cold_median_ms':statistics.median(cold_all),
+                    'cold_p95_ms':cold_all[min(len(cold_all)-1,int(len(cold_all)*0.95))],
+                    'cached_median_ms':statistics.median(warm_all),
+                    'cached_p95_ms':warm_all[min(len(warm_all)-1,int(len(warm_all)*0.95))],
                     'cache_limits':{'entries':32,'serialized_bytes':4*1024*1024,'distinct_in_flight':4},
                     'scope':'Same three-match constraints and snapshot; includes loopback HTTP, excludes save extraction/startup. Cold resets result cache, not OS/import caches.'}
             (args.output/'planning-cache-benchmark.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')

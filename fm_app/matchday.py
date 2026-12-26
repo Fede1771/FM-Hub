@@ -47,17 +47,22 @@ def evaluate_slot(player, slot, style):
     return slot_choices(player, slot, style)
 
 
-def readiness(data, player, fixture, overrides=None):
+def readiness(data, player, fixture, overrides=None, indexed=None):
     override = (overrides or {}).get(str(player['uid']), 'auto')
     if override not in ('auto', 'available', 'unavailable'):
         raise ValueError('Estado manual de disponibilidad inválido.')
     warnings, blocks = [], []
-    for row in data.get('football', {}).get('injuries', []):
-        if row.get('player_uid') == player['uid'] and row.get('kind') == 'typed' and row.get('date') and row['date'] > fixture['date']:
+    if indexed is not None:
+        injuries_by_uid, suspensions_by_uid = indexed
+        player_injuries = injuries_by_uid.get(player['uid'], ())
+        player_suspensions = suspensions_by_uid.get(player['uid'], ())
+    else:
+        player_injuries = (r for r in data.get('football', {}).get('injuries', []) if r.get('player_uid') == player['uid'])
+        player_suspensions = (r for r in data.get('football', {}).get('suspensions', []) if r.get('player_uid') == player['uid'])
+    for row in player_injuries:
+        if row.get('kind') == 'typed' and row.get('date') and row['date'] > fixture['date']:
             blocks.append('Lesión registrada: regreso previsto '+row['date'])
-    for row in data.get('football', {}).get('suspensions', []):
-        if row.get('player_uid') != player['uid']:
-            continue
+    for row in player_suspensions:
         if row.get('competition_id') is not None and row['competition_id'] == fixture.get('competition_id'):
             blocks.append('Posible sanción en esta competición; confirmar en FM')
         else:
@@ -117,6 +122,13 @@ def plan_matches(data, params):
     if len(players) < 11:
         raise ValueError('No hay suficientes jugadores incluidos para completar el once.')
     choices = {(p['uid'], s): evaluate_slot(p, slot, style) for p in players for s, slot in enumerate(slots)}
+    injuries_by_uid, suspensions_by_uid = {}, {}
+    for row in data.get('football', {}).get('injuries', []):
+        injuries_by_uid.setdefault(row.get('player_uid'), []).append(row)
+    for row in data.get('football', {}).get('suspensions', []):
+        suspensions_by_uid.setdefault(row.get('player_uid'), []).append(row)
+    indexed_availability = (injuries_by_uid, suspensions_by_uid)
+    players_by_uid = {p['uid']: p for p in players}
     model = cp_model.CpModel()
     selected, starts, states, terms = {}, {}, {}, []
     for f, fixture in enumerate(fixtures):
@@ -126,7 +138,7 @@ def plan_matches(data, params):
         weight = {'high': 130, 'medium': 100, 'low': 80}[weight_name]
         for p in players:
             uid = p['uid']
-            states[uid, f] = readiness(data, p, fixture, overrides)
+            states[uid, f] = readiness(data, p, fixture, overrides, indexed=indexed_availability)
             states[uid, f]['recent_minutes'] = load.get(uid, {}).get('minutes')
             states[uid, f]['recent_reports'] = load.get(uid, {}).get('reports', 0)
             if states[uid, f]['recent_minutes'] is not None:
@@ -176,7 +188,7 @@ def plan_matches(data, params):
     first_states = [{'uid': p['uid'], 'name': p['name'], **states[p['uid'], 0]} for p in players]
     return {'dataset_id': data['id'], 'career_id': data['career_id'], 'name': name, 'style': style,
             'solver': 'OR-Tools CP-SAT', 'optimal': status == cp_model.OPTIMAL, 'games': games,
-            'availability': first_states, 'participation': [{'uid': uid, 'name': next(p['name'] for p in players if p['uid'] == uid), 'starts': n} for uid, n in participation.items()],
+            'availability': first_states, 'participation': [{'uid': uid, 'name': players_by_uid[uid]['name'], 'starts': n} for uid, n in participation.items()],
             'limits': 'Propuesta heurística. El encaje técnico mantiene 80 % CP y 20 % SP. Se descuentan 0,15 puntos por cada punto de condición menor a 90 y 0,05 por ritmo menor a 80; se penalizan titularidades consecutivas con hasta tres días entre partidos. Usa el estado físico del guardado y no simula recuperación ni probabilidades de lesión. Confirmá disponibilidad e inscripción en FM; las sanciones registradas pueden estar desactualizadas.'}
 
 

@@ -123,6 +123,8 @@ class ClubColors:
         self.path = Path(storage)/'club_colors_cache.json'
         self.lock = threading.RLock()
         self.inflight = {}
+        self._consecutive_failures = 0
+        self._circuit_open_until = 0.0
         saved = read_json(self.path, {})
         self.cache = saved.get('clubs', {}) if isinstance(saved, dict) and saved.get('schema_version') == 1 and isinstance(saved.get('clubs'), dict) else {}
         self.cache = {k:v for k,v in self.cache.items() if isinstance(v, dict) and type(v.get('checked_at')) in (int,float)}
@@ -143,6 +145,10 @@ class ClubColors:
                      (entry.get('status') != 'found' or (color(entry.get('primary')) and color(entry.get('secondary')))))
             if valid and (not force or now-entry.get('attempted_at', entry['checked_at']) < 10):
                 return {**entry,'cached':True}
+            if now < self._circuit_open_until:
+                if isinstance(entry, dict) and entry.get('status') == 'found':
+                    return {**entry,'cached':True,'stale':True,'circuit_open':True}
+                return {'status':'unavailable','club_uid':data.get('club_uid'),'club':name,'checked_at':now,'expires_at':self._circuit_open_until,'cached':True,'circuit_open':True}
             future = self.inflight.get(key)
             owner = future is None
             if owner:
@@ -162,6 +168,13 @@ class ClubColors:
             entry = {**(result or {}),'status':status,'club_uid':data.get('club_uid'),'club':name,'checked_at':now,
                      'expires_at':now+(30*86400 if result else 300 if failed else 21600)}
             with self.lock:
+                if failed and not result:
+                    self._consecutive_failures += 1
+                    if self._consecutive_failures >= 3:
+                        self._circuit_open_until = time.time() + 120.0
+                else:
+                    self._consecutive_failures = 0
+                    self._circuit_open_until = 0.0
                 old = self.cache.get(key)
                 if not result and isinstance(old, dict) and old.get('status') == 'found' and color(old.get('primary')) and color(old.get('secondary')):
                     entry = {**old,'expires_at':now+300,'stale':True,'attempted_at':now}

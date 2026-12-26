@@ -1,12 +1,15 @@
 """Loopback HTTP transport; domain logic lives in validated services."""
 import argparse
+from collections import OrderedDict, deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import logging
 import mimetypes
+import os
 from pathlib import Path
 import threading
-from urllib.parse import unquote
+import time
+from urllib.parse import parse_qs, unquote, urlparse
 import webbrowser
 
 from fm_app.analysis import STYLES, analyze
@@ -39,6 +42,27 @@ def public_dataset(data):
 class Handler(BaseHTTPRequestHandler):
     server_version = 'Touchline/2.0'
 
+    def _record_request(self, status, start_time, path):
+        if start_time is None or path == '/api/status':
+            return
+        duration_ms = round((time.perf_counter() - start_time) * 1000.0, 2)
+        if hasattr(self.server, 'latencies'):
+            with self.server.metrics_lock:
+                self.server.latencies.append(duration_ms)
+        logger.info(json.dumps({
+            'event': 'http_request',
+            'method': self.command,
+            'path': path,
+            'status': status,
+            'duration_ms': duration_ms,
+        }))
+
+    def _session_authorized(self):
+        if os.environ.get('TOUCHLINE_REQUIRE_SESSION_TOKEN') != '1':
+            return True
+        expected = os.environ.get('TOUCHLINE_HOST_SESSION', '')
+        return bool(expected) and self.headers.get('X-FM-Session') == expected
+
     def reply(self, status, payload):
         raw = json.dumps(payload, ensure_ascii=False).encode('utf-8')
         self.send_response(status)
@@ -47,6 +71,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Cache-Control', 'no-store')
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.end_headers()
+        if hasattr(self, '_req_start'):
+            self._record_request(status, self._req_start, getattr(self, '_req_path', ''))
         try:
             self.wfile.write(raw)
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
@@ -73,7 +99,12 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.trusted():
             return self.reply(403, {'error': 'Origen no permitido.'})
-        path = self.path.split('?')[0]
+        parsed = urlparse(self.path)
+        path = parsed.path
+        self._req_start = time.perf_counter() if path.startswith('/api/') and self.path != '/api/status?probe=1' else None
+        self._req_path = path
+        if path.startswith('/api/') and self.path != '/api/status?probe=1' and not self._session_authorized():
+            return self.reply(403, {'error': 'Sesión local inválida.'})
         state = self.server.state
         if self.path == '/api/status?probe=1':
             return self.reply(200, {'application': 'Touchline', 'restoring': not state._restored.is_set()})
@@ -88,7 +119,26 @@ class Handler(BaseHTTPRequestHandler):
                 data = state.dataset
             if not data:
                 return self.reply(200, {'scouting': [], 'scouting_source': None})
-            return self.reply(200, {'scouting': data.get('scouting') or [], 'scouting_source': data.get('scouting_source')})
+            items = data.get('scouting') or []
+            qs = parse_qs(parsed.query)
+            if 'limit' in qs or 'offset' in qs:
+                try:
+                    offset = int(qs.get('offset', ['0'])[0])
+                    limit = int(qs.get('limit', ['100'])[0])
+                except ValueError:
+                    return self.reply(400, {'error': 'Paginación inválida.'})
+                if offset < 0 or not 1 <= limit <= 500:
+                    return self.reply(400, {'error': 'Paginación fuera de rango.'})
+                total = len(items)
+                return self.reply(200, {
+                    'scouting': items[offset:offset+limit],
+                    'total': total,
+                    'offset': offset,
+                    'limit': limit,
+                    'has_more': offset + limit < total,
+                    'scouting_source': data.get('scouting_source'),
+                })
+            return self.reply(200, {'scouting': items, 'scouting_source': data.get('scouting_source')})
         if path == '/api/planning':
             try:
                 with state.lock:
@@ -118,10 +168,18 @@ class Handler(BaseHTTPRequestHandler):
                 ready = [s for s in STYLES if data and cache_key(data['id'], s, data['default_primary_slot']) in state.cache]
                 restore_error = state.restore_error
             sync = self.server.watcher.get_status() if self.server.watcher else None
+            p95_ms = None
+            if hasattr(self.server, 'latencies'):
+                with self.server.metrics_lock:
+                    samples = sorted(self.server.latencies)
+                if samples:
+                    idx = min(len(samples) - 1, int(len(samples) * 0.95))
+                    p95_ms = samples[idx]
             return self.reply(200, {'application': 'Touchline', 'has_dataset': data is not None,
                 'dataset_id': data['id'] if data else None, 'club': data['club'] if data else None,
                 'game_date': data['date'] if data else None, 'ready_styles': ready, 'active_job': active,
-                'last_job': dict(latest, job_id=latest_id) if latest else None, 'restore_error': restore_error, 'sync': sync})
+                'last_job': dict(latest, job_id=latest_id) if latest else None, 'restore_error': restore_error, 'sync': sync,
+                'p95_ms': p95_ms})
         if path == '/api/sync/status':
             return self.reply(200, self.server.watcher.get_status() if self.server.watcher else {})
         if path == '/api/sync/saves':
@@ -158,8 +216,27 @@ class Handler(BaseHTTPRequestHandler):
             pass
 
     def do_POST(self):
-        if not self.trusted() or self.headers.get('X-FM-App') != '1':
+        if not self.trusted() or self.headers.get('X-FM-App') != '1' or not self._session_authorized():
             return self.reply(403, {'error': 'Origen no permitido.'})
+        self._req_start = time.perf_counter()
+        self._req_path = self.path.split('?')[0]
+        idem_key = self.headers.get('Idempotency-Key', '').strip()
+        if idem_key and hasattr(self.server, 'idempotency_cache'):
+            with self.server.metrics_lock:
+                cached = self.server.idempotency_cache.get((self._req_path, idem_key))
+            if cached is not None:
+                return self.reply(cached[0], cached[1])
+        orig_reply = self.reply
+        if idem_key and hasattr(self.server, 'idempotency_cache'):
+            def _caching_reply(status, payload):
+                if 200 <= status < 300:
+                    with self.server.metrics_lock:
+                        cache = self.server.idempotency_cache
+                        cache[(self._req_path, idem_key)] = (status, payload)
+                        while len(cache) > 256:
+                            cache.popitem(last=False)
+                return orig_reply(status, payload)
+            self.reply = _caching_reply
         try:
             params, state = self.body(), self.server.state
             if self.path == '/api/activate':
@@ -371,6 +448,9 @@ def create_app_server(port=8765, enable_watcher=True, storage=STORAGE, config_fi
         raise
     server.daemon_threads = True
     server.state = state
+    server.metrics_lock = threading.RLock()
+    server.latencies = deque(maxlen=500)
+    server.idempotency_cache = OrderedDict()
     server.request_shutdown = server.shutdown
     server.request_activate = None
     server.watcher = SaveWatcher(state, config_file) if enable_watcher else None
