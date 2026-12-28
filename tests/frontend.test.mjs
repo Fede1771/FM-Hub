@@ -9,7 +9,7 @@ import {supportRunsRecovery,rolePlan} from '../web/modulos/tactics-view.js';
 import {storedDraft,reconcileCurrentDraft,draftPitch,currentView,CURRENT_READER_VERSION,actionKey,isActionChecked} from '../web/modulos/current-view.js';
 import {companionView} from '../web/modulos/views.js';
 import {historyView,observationPair,comparisonResult,defaultComparison} from '../web/modulos/planning-view.js';
-import {interpolateCoords,buildArrowGeometry,buildTransitionFrames} from '../web/modulos/tactical-board.js';
+import {interpolateCoords,buildArrowGeometry,buildTransitionFrames,capturePitchCoords,animatePitchPhaseTransition} from '../web/modulos/tactical-board.js';
 
 const data={id:'save1',career_id:'career',default_primary_slot:0,slots:[0,1],styles:{possession:{},press:{}},players:[{uid:1,name:'Álvarez',team_slot:0,natural_positions:['STC'],age:23},{uid:2,name:'Gómez',team_slot:1,natural_positions:['MC'],age:18}],formations_catalog:[{id:'352'}],instruction_options:{tempo:[{value:'Lower'}]}};
 
@@ -385,4 +385,84 @@ test('tactical board pure helpers interpolate coordinates, build arrows, and emi
   assert.deepEqual(frames[0][1].coords,[50,20]);
   assert.deepEqual(frames[7][1].coords,[50,40]);
   assert.deepEqual(frames.at(-1)[1].coords,[50,20]);
+});
+
+test('animatePitchPhaseTransition uses GPU translate3d, cleans up on completion, and supports mid-flight interruption',()=>{
+  const prevWindow=globalThis.window;
+  const prevPerf=globalThis.performance;
+  let nowMs=0;
+  let nextRafId=1;
+  const rafQueue=new Map();
+  const cancelled=[];
+
+  globalThis.window={
+    Ola:undefined,
+    matchMedia:()=>({matches:false}),
+    requestAnimationFrame:(cb)=>{const id=nextRafId++;rafQueue.set(id,cb);return id;},
+    cancelAnimationFrame:(id)=>{cancelled.push(id);rafQueue.delete(id);},
+  };
+  globalThis.performance={now:()=>nowMs};
+
+  const makeMockBoard=(leftPct,topPct)=>{
+    const pitch={clientWidth:400,clientHeight:500};
+    const player={
+      isConnected:true,
+      dataset:{player:'9'},
+      style:{left:`${leftPct}%`,top:`${topPct}%`,transform:'',willChange:''},
+      closest:(sel)=>sel==='.pitch'?pitch:null,
+    };
+    return {
+      player,
+      root:{
+        querySelectorAll:(sel)=>sel==='.pitch'?[pitch]:sel==='.pitch .pitch-player'?[player]:[],
+      },
+    };
+  };
+
+  try {
+    const start=makeMockBoard(20,80);
+    const prevCoords=capturePitchCoords(start.root);
+    assert.deepEqual(prevCoords.get('p:9'),[20,80]);
+
+    const first=makeMockBoard(60,40);
+    animatePitchPhaseTransition(prevCoords,first.root,320);
+    assert.equal(first.player.style.left,'60%');
+    assert.equal(first.player.style.top,'40%');
+    assert.equal(first.player.style.willChange,'transform');
+    assert.match(first.player.style.transform,/translate3d\(-160\.00px, 200\.00px, 0\) translate\(-50%, -50%\)/);
+
+    // Advance halfway (160ms of 320ms) -> easeOutCubic(0.5) = 0.875
+    nowMs=160;
+    const firstId=rafQueue.keys().next().value;
+    const firstCb=rafQueue.get(firstId);
+    rafQueue.delete(firstId);
+    firstCb(nowMs);
+
+    const midCoords=capturePitchCoords(first.root);
+    const [midX,midY]=midCoords.get('p:9');
+    assert.ok(midX>50&&midX<60,`expected intermediate X, got ${midX}`);
+    assert.ok(midY>40&&midY<50,`expected intermediate Y, got ${midY}`);
+
+    // Interrupt mid-flight with a second phase transition back toward [20, 80]
+    const activeRafId=rafQueue.keys().next().value;
+    const second=makeMockBoard(20,80);
+    animatePitchPhaseTransition(midCoords,second.root,320);
+    assert.ok(cancelled.includes(activeRafId),'expected previous animation frame to be cancelled');
+    assert.equal(second.player.style.left,'20%');
+    assert.equal(second.player.style.top,'80%');
+    assert.match(second.player.style.transform,/translate3d\(.+px, .+px, 0\) translate\(-50%, -50%\)/);
+
+    // Complete second transition
+    nowMs=500;
+    const finalId=rafQueue.keys().next().value;
+    const finalCb=rafQueue.get(finalId);
+    rafQueue.delete(finalId);
+    finalCb(nowMs);
+    assert.equal(second.player.style.transform,'');
+    assert.equal(second.player.style.willChange,'');
+    assert.equal(second.player._pitchAnimCoords,undefined);
+  } finally {
+    globalThis.window=prevWindow;
+    globalThis.performance=prevPerf;
+  }
 });

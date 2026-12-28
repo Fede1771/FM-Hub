@@ -10,8 +10,9 @@
     <Product>FM Hub</Product>
     <Description>Analizador y configurador de gráficos para Football Manager</Description>
     <RootNamespace>FmGraphicsStudio</RootNamespace>
-    <Version>1.8.6</Version>
+    <Version>1.8.7</Version>
     <ApplicationIcon>Assets\fmhub.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
     <DebugType>embedded</DebugType>
     <NuGetAudit>false</NuGetAudit>
     <StartupObject>FmGraphicsStudio.Program</StartupObject>

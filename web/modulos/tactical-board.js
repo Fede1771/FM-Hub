@@ -87,14 +87,36 @@ function parsePercent(val) {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+let activePhaseAnim = null;
+
+function cancelActivePhaseAnimation() {
+  if (!activePhaseAnim) return;
+  if (typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
+    window.cancelAnimationFrame(activePhaseAnim.rafId);
+  }
+  for (const item of activePhaseAnim.targets) {
+    if (item.el?.isConnected) {
+      item.el.style.transform = '';
+      item.el.style.willChange = '';
+    }
+    if (item.el) delete item.el._pitchAnimCoords;
+  }
+  activePhaseAnim = null;
+}
+
 export function capturePitchCoords(root) {
   const coords = new Map();
   if (!root || typeof root.querySelectorAll !== 'function') return coords;
   root.querySelectorAll('.pitch .pitch-player').forEach(el => {
     const key = tokenKey(el);
+    if (!key) return;
+    if (Array.isArray(el._pitchAnimCoords)) {
+      coords.set(key, [el._pitchAnimCoords[0], el._pitchAnimCoords[1]]);
+      return;
+    }
     const left = parsePercent(el.style.left);
     const top = parsePercent(el.style.top);
-    if (key && left !== null && top !== null) {
+    if (left !== null && top !== null) {
       coords.set(key, [left, top]);
     }
   });
@@ -108,11 +130,28 @@ function prefersReducedMotion() {
 }
 
 export function animatePitchPhaseTransition(previousCoords, nextRoot, durationMs = 320) {
+  cancelActivePhaseAnimation();
   if (!previousCoords || previousCoords.size === 0 || !nextRoot || prefersReducedMotion()) return;
   if (typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function') return;
 
-  const targets = [];
   if (!window.Ola) loadScript('/vendor/ola.min.js').catch(() => {});
+
+  const duration = Math.max(80, durationMs);
+  const pitchSizes = new Map();
+  const pending = [];
+
+  // Read phase: measure each .pitch container once before writing any styles.
+  nextRoot.querySelectorAll('.pitch').forEach(pitch => {
+    let w = Number(pitch.clientWidth) || 0;
+    let h = Number(pitch.clientHeight) || 0;
+    if ((w <= 0 || h <= 0) && typeof pitch.getBoundingClientRect === 'function') {
+      const rect = pitch.getBoundingClientRect();
+      w = Number(rect?.width) || 0;
+      h = Number(rect?.height) || 0;
+    }
+    if (w > 0 && h > 0) pitchSizes.set(pitch, [w, h]);
+  });
+
   nextRoot.querySelectorAll('.pitch .pitch-player').forEach(el => {
     const key = tokenKey(el);
     const from = key ? previousCoords.get(key) : null;
@@ -120,42 +159,65 @@ export function animatePitchPhaseTransition(previousCoords, nextRoot, durationMs
     const toTop = parsePercent(el.style.top);
     if (!from || toLeft === null || toTop === null) return;
     if (Math.hypot(toLeft - from[0], toTop - from[1]) < 0.2) return;
-    const Ola = window.Ola;
-    const smooth = typeof Ola === 'function'
-      ? Ola({ x: from[0], y: from[1] }, Math.max(80, durationMs))
-      : null;
-    el.style.left = from[0] + '%';
-    el.style.top = from[1] + '%';
-    if (smooth) smooth.set({ x: toLeft, y: toTop });
-    targets.push({ el, from, to: [toLeft, toTop], smooth });
+    const pitch = typeof el.closest === 'function' ? el.closest('.pitch') : null;
+    const size = pitch ? pitchSizes.get(pitch) : null;
+    if (!size) return;
+    const [pitchW, pitchH] = size;
+    const dx0 = ((from[0] - toLeft) / 100) * pitchW;
+    const dy0 = ((from[1] - toTop) / 100) * pitchH;
+    pending.push({ el, from, to: [toLeft, toTop], pitchW, pitchH, dx0, dy0 });
   });
 
-  if (!targets.length) return;
+  if (!pending.length) return;
+
+  // Write phase: apply GPU-composited FLIP transforms without mutating left/top.
+  const Ola = window.Ola;
+  const targets = pending.map(item => {
+    const smooth = typeof Ola === 'function'
+      ? Ola({ x: item.dx0, y: item.dy0 }, duration)
+      : null;
+    if (smooth) smooth.set({ x: 0, y: 0 });
+    item.el.style.willChange = 'transform';
+    item.el.style.transform = `translate3d(${item.dx0.toFixed(2)}px, ${item.dy0.toFixed(2)}px, 0) translate(-50%, -50%)`;
+    item.el._pitchAnimCoords = [item.from[0], item.from[1]];
+    return { ...item, smooth };
+  });
+
   const started = performance.now();
+  const state = { rafId: 0, targets };
+  activePhaseAnim = state;
 
   const tick = now => {
+    if (activePhaseAnim !== state) return;
     const elapsed = now - started;
-    const progress = clamp01(elapsed / Math.max(80, durationMs));
+    const progress = clamp01(elapsed / duration);
     const eased = easeOutCubic(progress);
     for (const item of targets) {
-      if (!item.el.isConnected) continue;
+      if (!item.el.isConnected) {
+        delete item.el._pitchAnimCoords;
+        continue;
+      }
       if (progress >= 1) {
-        item.el.style.left = item.to[0] + '%';
-        item.el.style.top = item.to[1] + '%';
-      } else if (item.smooth) {
-        item.el.style.left = item.smooth.x.toFixed(2) + '%';
-        item.el.style.top = item.smooth.y.toFixed(2) + '%';
+        item.el.style.transform = '';
+        item.el.style.willChange = '';
+        delete item.el._pitchAnimCoords;
       } else {
-        const [x, y] = interpolateCoords(item.from, item.to, eased);
-        item.el.style.left = x + '%';
-        item.el.style.top = y + '%';
+        const dx = item.smooth ? item.smooth.x : item.dx0 * (1 - eased);
+        const dy = item.smooth ? item.smooth.y : item.dy0 * (1 - eased);
+        item.el.style.transform = `translate3d(${dx.toFixed(2)}px, ${dy.toFixed(2)}px, 0) translate(-50%, -50%)`;
+        item.el._pitchAnimCoords = [
+          item.to[0] + (dx / item.pitchW) * 100,
+          item.to[1] + (dy / item.pitchH) * 100,
+        ];
       }
     }
     if (progress < 1) {
-      window.requestAnimationFrame(tick);
+      state.rafId = window.requestAnimationFrame(tick);
+    } else {
+      activePhaseAnim = null;
     }
   };
-  window.requestAnimationFrame(tick);
+  state.rafId = window.requestAnimationFrame(tick);
 }
 
 function shortName(fullName) {

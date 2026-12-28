@@ -169,7 +169,7 @@ details[open] > summary { margin-bottom: 20px; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: color 0.15s, background 0.15s, border-color 0.15s;
+  transition: color var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out);
   flex-shrink: 0;
 }
 .sidebar-toggle-btn:hover {
@@ -275,7 +275,7 @@ details[open] > summary { margin-bottom: 20px; }
   cursor: pointer;
   font-size: .84rem;
   text-align: left;
-  transition: color 0.15s, background 0.15s;
+  transition: color var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out);
 }
 .shutdown-btn:hover {
   color: var(--danger);

@@ -1035,6 +1035,20 @@ public partial class MainWindow : Window
             var stamp = _existingStamp;
             var text = await Task.Run(() => StreamingConfig.Preview(Path.Combine(root, "config.xml"), copy, merge, stamp, operation.Token));
             Status("Vista previa preparada. Al guardar se incluyen todos los mapeos.");
+            var previewBackground = TryFindResource("TableBrush") as Brush;
+            if (previewBackground is null)
+            {
+                var fallback = new SolidColorBrush(Color.FromRgb(16, 23, 33));
+                fallback.Freeze();
+                previewBackground = fallback;
+            }
+            var previewForeground = TryFindResource("RuleTextBrush") as Brush;
+            if (previewForeground is null)
+            {
+                var fallback = new SolidColorBrush(Color.FromRgb(159, 223, 193));
+                fallback.Freeze();
+                previewForeground = fallback;
+            }
             var box = new TextBox
             {
                 Text = text,
@@ -1046,8 +1060,8 @@ public partial class MainWindow : Window
                 FontFamily = new FontFamily("Consolas"),
                 FontSize = 12,
                 Padding = new Thickness(16),
-                Background = new SolidColorBrush(Color.FromRgb(16, 23, 33)),
-                Foreground = new SolidColorBrush(Color.FromRgb(159, 223, 193)),
+                Background = previewBackground,
+                Foreground = previewForeground,
                 BorderThickness = new Thickness(0)
             };
             new Window
