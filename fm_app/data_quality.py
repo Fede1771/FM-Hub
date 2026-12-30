@@ -24,8 +24,13 @@ def normalize_scouts(rows):
 
 
 def scouting_fingerprint(data):
+    cached = data.get('_scouting_fp')
+    if cached:
+        return cached
     import json
-    return hashlib.sha256(json.dumps(data.get('scouting', []), sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    digest = hashlib.sha256(json.dumps(data.get('scouting', []), sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    data['_scouting_fp'] = digest
+    return digest
 
 
 def contract_report(players, game_date):

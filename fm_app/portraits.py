@@ -98,7 +98,7 @@ def _validate_framing(job):
     return scale, x, y
 
 
-def _process_single(photo, target, *, detect, remove_background, scale, x, y, fallback_manual=False, session=None):
+def _process_single(photo, target, *, detect, remove_background, scale, x, y, fallback_manual=False, session=None, detector=None):
     import cv2
     image = load_image(photo)
     image.thumbnail((2048, 2048))
@@ -108,7 +108,10 @@ def _process_single(photo, target, *, detect, remove_background, scale, x, y, fa
     detected = False
     fallback = False
     if detect:
-        detector = cv2.FaceDetectorYN.create(str(MODELS / 'face_detection_yunet_2023mar.onnx'), '', (w, h), score_threshold=.85)
+        if detector is None:
+            detector = cv2.FaceDetectorYN.create(str(MODELS / 'face_detection_yunet_2023mar.onnx'), '', (w, h), score_threshold=.85)
+        else:
+            detector.setInputSize((w, h))
         _, faces = detector.detect(np.array(image.convert('RGB'))[:, :, ::-1])
         if faces is not None and len(faces) == 1:
             fx, fy, fw, fh = faces[0][:4]
@@ -160,6 +163,10 @@ def prepare(job, directory):
 
 
 def prepare_batch(job, directory):
+    import os
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+    import cv2
     photos = job.get('photos')
     if not isinstance(photos, list) or not 1 <= len(photos) <= 100 or any(not isinstance(p, str) or not p.strip() for p in photos):
         raise ValueError('Elegí entre 1 y 100 fotos locales para el lote.')
@@ -168,13 +175,22 @@ def prepare_batch(job, directory):
     fallback_manual = bool(job.get('fallback_manual', True))
     remove_background = bool(job.get('remove_background', False))
     session = _create_matting_session() if remove_background else None
-    items = []
-    ok_count = 0
-    failed_count = 0
-    for idx, photo in enumerate(photos):
+    thread_local = threading.local()
+    model_path = str(MODELS / 'face_detection_yunet_2023mar.onnx')
+
+    def get_detector():
+        det = getattr(thread_local, 'detector', None)
+        if det is None:
+            det = cv2.FaceDetectorYN.create(model_path, '', (320, 320), score_threshold=.85)
+            thread_local.detector = det
+        return det
+
+    def run_one(args):
+        idx, photo = args
         target = Path(directory) / f'batch_{idx:04d}.png'
         suggested_id = _suggest_id_from_name(photo)
         try:
+            detector = get_detector() if detect else None
             detected, fallback = _process_single(
                 photo,
                 target,
@@ -185,26 +201,35 @@ def prepare_batch(job, directory):
                 y=y,
                 fallback_manual=fallback_manual,
                 session=session,
+                detector=detector,
             )
-            ok_count += 1
-            items.append({
+            return True, {
                 'source': photo,
                 'preview': str(target),
                 'detected': detected,
                 'fallback': fallback,
                 'suggested_id': suggested_id,
                 'error': '',
-            })
+            }
         except Exception as error:
-            failed_count += 1
-            items.append({
+            return False, {
                 'source': photo,
                 'preview': '',
                 'detected': False,
                 'fallback': False,
                 'suggested_id': suggested_id,
                 'error': str(error),
-            })
+            }
+
+    workers = min(4, max(1, os.cpu_count() or 2), len(photos))
+    if workers > 1:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            results = list(pool.map(run_one, enumerate(photos)))
+    else:
+        results = [run_one(item) for item in enumerate(photos)]
+    items = [entry for _, entry in results]
+    ok_count = sum(1 for ok, _ in results if ok)
+    failed_count = len(results) - ok_count
     return {
         'items': items,
         'ok_count': ok_count,

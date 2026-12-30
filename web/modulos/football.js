@@ -13,15 +13,18 @@ export function footballController({state,render,toast,download}) {
     state.marketFilters=defaultMarket(state);state.recruitSettings=null;state.marketLayout=null;state.marketColumns={};
     state.performanceFilters={competition:'all',venue:'all',limit:20,cutoff:''};
     try {
-      const strategy=await api('/api/strategy');
+      const [strategy,performance,market]=await Promise.all([
+        api('/api/strategy'),
+        post('/api/performance',state.performanceFilters,data),
+        post('/api/market/search',{...state.marketFilters,compact:true},data)
+      ]);
       if(!current(data))return;
       state.strategy=strategy;
       const valid=new Set(data.players.map(p=>p.uid));
       state.matchSettings={...defaultMatch(state),...strategy?.match_settings};
       for(const key of ['required','rested'])state.matchSettings[key]=(state.matchSettings[key]||[]).filter(uid=>valid.has(uid));
       state.matchSettings.availability=Object.fromEntries(Object.entries(state.matchSettings.availability||{}).filter(([uid])=>valid.has(Number(uid))));
-      const [performance,market]=await Promise.all([post('/api/performance',state.performanceFilters,data),post('/api/market/search',state.marketFilters,data)]);
-      if(current(data)){state.performance=performance;state.marketResult=market;}
+      state.performance=performance;state.marketResult=market;
     }catch(e){if(current(data))state.footballError=e.message;}
     if(current(data)&&!['staff','live'].includes(state.view))render();
   }
@@ -51,9 +54,15 @@ export function footballController({state,render,toast,download}) {
     }}
     finally{if(version===generation&&current(data)){
       state.footballBusy=false;render();
-      if(state.footballError&&retryFormId&&document.getElementById(retryFormId)) {
-        const notice=document.querySelector('#content [role="alert"]');
-        notice?.focus({preventScroll:true});notice?.scrollIntoView({block:'center'});
+      if(state.footballError&&retryFormId) {
+        const focusNotice=()=>{
+          if(document.getElementById(retryFormId)) {
+            const notice=document.querySelector('#content [role="alert"]');
+            notice?.focus({preventScroll:true});notice?.scrollIntoView({block:'center'});
+          }
+        };
+        if(typeof requestAnimationFrame==='function')requestAnimationFrame(focusNotice);
+        else queueMicrotask(focusNotice);
       }
     }}
   }

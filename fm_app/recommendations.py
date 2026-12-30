@@ -62,9 +62,17 @@ from fm_app.fm26 import ROLES, ROLE_ABBREV, IP_POOLS, OOP_POOLS, player_instruct
 
 
 
-def average(player, weights):
+_WEIGHT_SUM_CACHE = {}
 
-    return sum(player['attributes'][k]*w for k,w in weights.items())/sum(weights.values())*5
+
+def average(player, weights):
+    wid = id(weights)
+    total_w = _WEIGHT_SUM_CACHE.get(wid)
+    if total_w is None:
+        total_w = sum(weights.values())
+        _WEIGHT_SUM_CACHE[wid] = total_w
+    attrs = player['attributes']
+    return sum(attrs[k] * w for k, w in weights.items()) / total_w * 5
 
 
 
@@ -762,10 +770,29 @@ def analyze(dataset, style='possession', primary_slot=0, excluded=(), prompt=Non
     style = context.style
     players, seniors, profiles = context.players, context.seniors, context.profiles
     excluded = set(excluded)
-    tactics = [context.build(form) for form in FORMATION_CATALOG] if len(seniors) >= 11 else []
-    tactics.sort(key=lambda t: (-t['score'], t['id']))
-    for index, tactic in enumerate(tactics):
-        tactic.update(rank=index + 1, rank_badge='MEJOR ENCAJE' if index == 0 else f'ALTERNATIVA #{index + 1}')
+    rankings = []
+    if len(seniors) >= 11:
+        for form in FORMATION_CATALOG:
+            score_val = context.score_only(form)
+            if score_val is not None:
+                rankings.append((form, score_val))
+        rankings.sort(key=lambda item: (-item[1], item[0]['id']))
+    build_ids = {f['id'] for f, _ in rankings[:3]}
+    if context.parsed and context.parsed.get('requested_formation'):
+        build_ids.add(context.parsed['requested_formation'])
+    built_by_id = {}
+    for index, (form, _) in enumerate(rankings):
+        if form['id'] in build_ids:
+            built = context.build(form)
+            built.update(rank=index + 1, rank_badge='MEJOR ENCAJE' if index == 0 else f'ALTERNATIVA #{index + 1}')
+            built_by_id[form['id']] = built
+    tactics = [built_by_id[f['id']] for f, _ in rankings if f['id'] in built_by_id][:3]
+    formation_rankings = [{'id': f['id'], 'name': f['name'], 'score': sc, 'defensive': f['defensive']} for f, sc in rankings]
+    seniors_by_pos = {}
+    for q in seniors:
+        for pos_k, fam_v in q['positions'].items():
+            if fam_v >= 15:
+                seniors_by_pos.setdefault(pos_k, []).append(q)
     academy=[]
 
     for p in players:
@@ -774,7 +801,7 @@ def analyze(dataset, style='possession', primary_slot=0, excluded=(), prompt=Non
 
         prof=profiles[p['uid']]; position=prof['position']
 
-        comparable=[q for q in seniors if q['positions'].get(position.lower(),1)>=15]
+        comparable=seniors_by_pos.get(position.lower(), [])
 
         comparisons=sorted(((q,role_score(q,prof['best_role'],style,position)) for q in comparable),key=lambda x:x[1],reverse=True)
 
@@ -798,10 +825,10 @@ def analyze(dataset, style='possession', primary_slot=0, excluded=(), prompt=Non
 
     academy.sort(key=lambda x:x['gap'] if x['gap'] is not None else -999,reverse=True)
 
-    requested = next((t for t in tactics if context.parsed and t['id'] == context.parsed.get('requested_formation')), None)
-    return {'style': style, 'profiles': profiles, 'tactics': tactics[:3],
-            'formation_rankings': [{'id': t['id'], 'name': t['name'], 'score': t['score'], 'defensive': t['defensive']} for t in tactics],
-            'evaluated_formations': len(tactics), 'academy': academy, 'senior_count': len(seniors),
+    requested = built_by_id.get(context.parsed.get('requested_formation')) if context.parsed else None
+    return {'style': style, 'profiles': profiles, 'tactics': tactics,
+            'formation_rankings': formation_rankings,
+            'evaluated_formations': len(formation_rankings), 'academy': academy, 'senior_count': len(seniors),
             'excluded_count': len(excluded), 'actions': dict(Counter(a['action'] for a in academy)),
             'prompt_analysis': context.parsed, 'custom_prompt': prompt or '',
             'formations_catalog': [{k: f[k] for k in ('id','name','category','defensive','idea')} for f in FORMATION_CATALOG],
@@ -967,8 +994,16 @@ def evaluate_formation_reinforcements(lineup, seniors, loans, form, style, profi
 
             matching_scouts = []
             if dataset and dataset.get('scouting'):
-                for sc in dataset['scouting']:
-                    if sc.get('position_primary') == pos_code or pos_code in sc.get('natural_positions', []):
+                sc_index = dataset.get('_scouting_by_pos')
+                if sc_index is None:
+                    sc_index = {}
+                    for sc in dataset['scouting']:
+                        sc_positions = set(sc.get('natural_positions', []))
+                        if sc.get('position_primary'):
+                            sc_positions.add(sc['position_primary'])
+                        for sp_code in sc_positions:
+                            sc_index.setdefault(sp_code, []).append(sc)
+                for sc in sc_index.get(pos_code, ()):
                         matching_scouts.append({
                             'name': sc['name'],
                             'club_name': sc['club_name'],
@@ -1129,6 +1164,24 @@ class AnalysisContext:
         self.byid = {p['uid']: p for p in self.players + self.loans}
         self.profiles = {uid: profile(p, self.style) for uid, p in self.byid.items()}
         self.choices = {}
+        self._solutions = {}
+        if dataset.get('scouting') and '_scouting_by_pos' not in dataset:
+            sc_index = {}
+            for sc in dataset['scouting']:
+                sc_positions = set(sc.get('natural_positions', []))
+                if sc.get('position_primary'):
+                    sc_positions.add(sc['position_primary'])
+                for sp_code in sc_positions:
+                    sc_index.setdefault(sp_code, []).append(sc)
+            dataset['_scouting_by_pos'] = sc_index
+
+    def score_only(self, form):
+        slots = formation_slots(form)
+        solution = assignment(self.seniors, slots, self.style, evaluate=self.evaluate)
+        if solution is None:
+            raise ValueError(f"No hay suficientes jugadores para completar {form['name']}.")
+        self._solutions[form['id']] = (slots, solution)
+        return round(solution[0] / 11, 1)
 
     def evaluate(self, player, spec):
         key = (player['uid'], spec['ip_position'], spec['oop_position'], spec['role'], spec['defend'])
@@ -1137,17 +1190,25 @@ class AnalysisContext:
         return self.choices[key]
 
     def build(self, form):
-        slots = formation_slots(form)
-        solution = assignment(self.seniors, slots, self.style, evaluate=self.evaluate)
-        if solution is None:
-            raise ValueError(f"No hay suficientes jugadores para completar {form['name']}.")
+        cached = self._solutions.get(form['id'])
+        if cached is not None:
+            slots, solution = cached
+        else:
+            slots = formation_slots(form)
+            solution = assignment(self.seniors, slots, self.style, evaluate=self.evaluate)
+            if solution is None:
+                raise ValueError(f"No hay suficientes jugadores para completar {form['name']}.")
         total, picked = solution
         lineup, risks = [], []
+        ip_positions = [s['ip_position'] for s in slots]
+        ip_xs = [s['ip'][0] for s in slots]
+        oop_positions = [s['oop_position'] for s in slots]
+        oop_xs = [s['oop'][0] for s in slots]
         for index, uid, _ in sorted(picked):
             p, spec, prof = self.byid[uid], slots[index], self.profiles[uid]
             ip, oop, value = self.evaluate(p, spec)
-            ip_context = position_context([s['ip_position'] for s in slots], index, xs=[s['ip'][0] for s in slots])
-            oop_context = position_context([s['oop_position'] for s in slots], index, xs=[s['oop'][0] for s in slots])
+            ip_context = position_context(ip_positions, index, xs=ip_xs)
+            oop_context = position_context(oop_positions, index, xs=oop_xs)
             ip_ex, oop_ex = explanation(p, ip, self.style, ip_context), explanation(p, oop, self.style, oop_context)
             fam = min(p['positions'].get(spec['ip_position'].lower(), 1), p['positions'].get(spec['oop_position'].lower(), 1))
             lineup.append({'uid': uid, 'slot_id': spec['id'], 'slot_index': index,

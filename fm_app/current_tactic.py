@@ -102,7 +102,8 @@ def audit_tactic(dataset, params):
     if not isinstance(rows,list) or len(rows)!=11 or not all(isinstance(r,dict) for r in rows):raise ValueError('Confirmá once puestos.')
     by_id={p['uid']:p for p in dataset['players']}
     ids=[r.get('uid') for r in rows]
-    if any(type(uid)!=int or uid not in by_id for uid in ids) or len(set(ids))!=11:raise ValueError('Elegí once jugadores del club, sin repeticiones.')
+    ids_set=set(ids)
+    if any(type(uid)!=int or uid not in by_id for uid in ids) or len(ids_set)!=11:raise ValueError('Elegí once jugadores del club, sin repeticiones.')
     stored_id=params.get('stored_id','')
     if stored_id and stored_id not in {r['id'] for r in dataset.get('stored_tactics',{}).get('records',[])}:raise ValueError('La táctica guardada cambió: volvé a elegirla.')
     for phase in ('ip','oop'):

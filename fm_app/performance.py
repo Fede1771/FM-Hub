@@ -79,11 +79,24 @@ class PerformanceStore:
 
     def read(self, data):
         path = self.path(data)
+        mtime = None
+        try:
+            mtime = path.stat().st_mtime_ns
+        except OSError:
+            pass
+        cache = getattr(self, '_cache', None)
+        if cache is None:
+            cache = {}
+            self._cache = cache
+        cached = cache.get(str(path))
+        if cached is not None and cached[0] == mtime:
+            return cached[1]
         value = read_json(path)
         if value is None and not path.exists():
             return {'schema_version': 1, 'career_id': data['career_id'], 'matches': {}}
         if not isinstance(value, dict) or value.get('career_id') != data['career_id'] or value.get('schema_version') != 1 or not isinstance(value.get('matches'), dict):
             raise ValueError('El archivo de rendimiento no se pudo leer; se conserva para recuperarlo.')
+        cache[str(path)] = (mtime, value)
         return value
 
     def ingest(self, data):
@@ -93,12 +106,17 @@ class PerformanceStore:
         ordered = sorted(value['matches'].values(), key=lambda r: (r['date'], r['id']))[-2000:]
         value['matches'] = {r['id']: r for r in ordered}
         if ordered:
-            atomic_json(self.path(data), value, backup=True)
+            path = self.path(data)
+            atomic_json(path, value, backup=True)
+            cache = getattr(self, '_cache', None)
+            if cache is not None:
+                cache.pop(str(path), None)
         return value
 
     def view(self, data, filters=None, interventions=()):
         filters = filters or {}
-        rows = observations(data, self.read(data)['matches'])
+        all_rows = observations(data, self.read(data)['matches'])
+        rows = all_rows
         competition = filters.get('competition', 'all')
         if competition != 'all':
             rows = [r for r in rows if str(r['competition_id']) == str(competition)]
@@ -133,7 +151,7 @@ class PerformanceStore:
                 'matches': rows, 'players': players, 'usage': squad_usage(players), 'report_coverage': report_coverage, 'summary': summarize(rows), 'before': summarize(before), 'after': summarize(after),
                 'cutoff': cutoff, 'interventions': list(interventions),
                 'upcoming': [fixture_view(r, data.get('club_uid')) for r in upcoming(data)],
-                'coverage': {'played': len(observations(data)), 'with_xg': sum(r['metrics']['xg_for'] is not None for r in rows),
+                'coverage': {'played': len(all_rows), 'with_xg': sum(r['metrics']['xg_for'] is not None for r in rows),
                              'shown': len(rows), 'retained': sum(bool(r['retained_metrics']) for r in rows)},
                 'readers': data.get('football', {}).get('readers', {}),
                 'limits': 'Se muestran observaciones del guardado, no predicciones. Los informes ausentes conservan datos desconocidos. La comparación antes/después es descriptiva y depende de rivales, localía y cantidad de partidos. Los partidos del día elegido se incluyen después.'}

@@ -1,6 +1,7 @@
 """Loopback HTTP transport; domain logic lives in validated services."""
 import argparse
 from collections import OrderedDict, deque
+import gzip
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import logging
@@ -31,12 +32,100 @@ STATIC = ROOT/'web'
 logger = logging.getLogger(__name__)
 
 
+_STATIC_CACHE = {}
+_STATIC_CACHE_LOCK = threading.Lock()
+_COMPRESSIBLE_EXTS = {'.html', '.js', '.css', '.svg', '.txt', '.json'}
+_STRIP_INSTRUCTION_KEYS = ('localization', 'menu_verified_es', 'spanish_source')
+
+
+def _compact_instruction(item):
+    if not isinstance(item, dict):
+        return item
+    return {k: v for k, v in item.items() if k not in _STRIP_INSTRUCTION_KEYS}
+
+
+def _compact_phase(ex):
+    if not isinstance(ex, dict):
+        return ex
+    out = {k: v for k, v in ex.items() if k not in ('localization', 'spanish_source', 'menu_verified_es', 'behaviours')}
+    if isinstance(ex.get('instructions'), list):
+        out['instructions'] = [_compact_instruction(i) for i in ex['instructions']]
+    return out
+
+
+def _compact_tactic(tactic):
+    if not isinstance(tactic, dict):
+        return tactic
+    out = dict(tactic)
+    if isinstance(tactic.get('instructions'), list):
+        out['instructions'] = [_compact_instruction(i) for i in tactic['instructions']]
+    if isinstance(tactic.get('lineup'), list):
+        lineup = []
+        for slot in tactic['lineup']:
+            if not isinstance(slot, dict):
+                lineup.append(slot)
+                continue
+            s = {k: v for k, v in slot.items() if k != 'individual_instructions'}
+            if 'in_possession' in s:
+                s['in_possession'] = _compact_phase(s['in_possession'])
+            if 'out_of_possession' in s:
+                s['out_of_possession'] = _compact_phase(s['out_of_possession'])
+            lineup.append(s)
+        out['lineup'] = lineup
+    return out
+
+
+def compact_analysis_http(payload):
+    """Strip unused localization metadata and duplicate fields from HTTP responses only."""
+    if not isinstance(payload, dict):
+        return payload
+    out = {k: v for k, v in payload.items() if k != 'formations_catalog'}
+    if isinstance(payload.get('tactics'), list):
+        out['tactics'] = [_compact_tactic(t) for t in payload['tactics']]
+    if isinstance(payload.get('requested_tactic'), dict):
+        out['requested_tactic'] = _compact_tactic(payload['requested_tactic'])
+    if 'lineup' in payload and 'instructions' in payload:
+        out = _compact_tactic(out)
+    if isinstance(payload.get('profiles'), dict):
+        out['profiles'] = {uid: _compact_phase(prof) for uid, prof in payload['profiles'].items()}
+    return out
+
+
 def public_dataset(data):
-    """Strip raw scouting list from transport payloads; backend keeps full dataset in memory."""
+    """Strip raw scouting list and unused internal subtables from transport payloads."""
     if data is None:
         return None
     scouting = data.get('scouting') or []
-    return {**data, 'scouting': [], 'scouting_count': len(scouting)}
+    result = {
+        k: v for k, v in data.items()
+        if k not in ('scouting', 'fm26_reference', 'liverpool_reference', '_scouting_fp', '_scouting_by_pos')
+    }
+    result['scouting'] = []
+    result['scouting_count'] = len(scouting)
+    fb = data.get('football')
+    if isinstance(fb, dict):
+        seen_comps = {}
+        for fx in fb.get('fixtures') or ():
+            cid = fx.get('competition_id')
+            if cid is not None and cid not in seen_comps:
+                seen_comps[cid] = {'competition_id': cid, 'competition_name': fx.get('competition_name')}
+        result['football'] = {
+            'available': fb.get('available', False),
+            'reason': fb.get('reason'),
+            'reader_version': fb.get('reader_version'),
+            'readers': fb.get('readers', {}),
+            'fixtures': list(seen_comps.values()),
+        }
+    st = data.get('stored_tactics')
+    if isinstance(st, dict) and isinstance(st.get('records'), list):
+        result['stored_tactics'] = {
+            **st,
+            'records': [{k: v for k, v in rec.items() if k != 'raw'} for rec in st['records']],
+        }
+    te = data.get('tactic_editor')
+    if isinstance(te, dict) and 'locks' in te:
+        result['tactic_editor'] = {k: v for k, v in te.items() if k != 'locks'}
+    return result
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -65,16 +154,21 @@ class Handler(BaseHTTPRequestHandler):
 
     def reply(self, status, payload):
         raw = json.dumps(payload, ensure_ascii=False).encode('utf-8')
+        use_gzip = len(raw) > 1024 and 'gzip' in (self.headers.get('Accept-Encoding') or '').lower()
+        body = gzip.compress(raw, compresslevel=5) if use_gzip else raw
         self.send_response(status)
         self.send_header('Content-Type', 'application/json; charset=utf-8')
-        self.send_header('Content-Length', str(len(raw)))
+        self.send_header('Content-Length', str(len(body)))
+        if use_gzip:
+            self.send_header('Content-Encoding', 'gzip')
+            self.send_header('Vary', 'Accept-Encoding')
         self.send_header('Cache-Control', 'no-store')
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.end_headers()
         if hasattr(self, '_req_start'):
             self._record_request(status, self._req_start, getattr(self, '_req_path', ''))
         try:
-            self.wfile.write(raw)
+            self.wfile.write(body)
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             pass
 
@@ -143,21 +237,23 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 with state.lock:
                     data = state.dataset
-                    value = state.planning.read(data) if data else None
+                value = state.planning.read(data) if data else None
             except (ValueError, OSError) as error:
                 return self.reply(400, {'error': str(error)})
             return self.reply(200, value)
         if path == '/api/strategy':
             try:
                 with state.lock:
-                    value = state.strategy.read(state.dataset) if state.dataset else None
+                    data = state.dataset
+                value = state.strategy.read(data) if data else None
                 return self.reply(200, value)
             except (ValueError, OSError) as error:
                 return self.reply(400, {'error': str(error)})
         if path == '/api/scouting/legacy':
             with state.lock:
                 data = state.dataset
-                value = legacy_scouting(state.storage, state.store.current()) if data else {'players': []}
+                current_dir = state.store.current() if data else None
+            value = legacy_scouting(state.storage, current_dir) if data else {'players': []}
             return self.reply(200, {**value, 'dataset_id': data['id'] if data else None})
         if path == '/api/status':
             with state.lock:
@@ -167,7 +263,7 @@ class Handler(BaseHTTPRequestHandler):
                 latest_id = next(reversed(state.jobs)) if state.jobs else None
                 ready = [s for s in STYLES if data and cache_key(data['id'], s, data['default_primary_slot']) in state.cache]
                 restore_error = state.restore_error
-            sync = self.server.watcher.get_status() if self.server.watcher else None
+            sync = self.server.watcher.get_status(include_saves=False) if self.server.watcher else None
             p95_ms = None
             if hasattr(self.server, 'latencies'):
                 with self.server.metrics_lock:
@@ -201,17 +297,40 @@ class Handler(BaseHTTPRequestHandler):
         file = (STATIC/relative).resolve()
         if not file.is_relative_to(STATIC.resolve()) or file.suffix not in ('.html','.js','.css','.ico','.png','.svg','.txt','.json') or not file.is_file():
             return self.reply(404, {'error': 'No encontrado.'})
-        raw = file.read_bytes()
+        st = file.stat()
+        etag = f'"{st.st_mtime_ns:x}-{st.st_size:x}"'
+        if self.headers.get('If-None-Match') == etag:
+            self.send_response(304)
+            self.send_header('ETag', etag)
+            self.send_header('Cache-Control', 'no-cache')
+            self.end_headers()
+            return
+        cache_key_s = str(file)
+        with _STATIC_CACHE_LOCK:
+            cached = _STATIC_CACHE.get(cache_key_s)
+        if cached is not None and cached[0] == etag:
+            _, raw, gz_raw = cached
+        else:
+            raw = file.read_bytes()
+            gz_raw = gzip.compress(raw, compresslevel=6) if (file.suffix in _COMPRESSIBLE_EXTS and len(raw) > 1024) else None
+            with _STATIC_CACHE_LOCK:
+                _STATIC_CACHE[cache_key_s] = (etag, raw, gz_raw)
+        use_gzip = gz_raw is not None and 'gzip' in (self.headers.get('Accept-Encoding') or '').lower()
+        body = gz_raw if use_gzip else raw
         self.send_response(200)
         mime = mimetypes.guess_type(file)[0] or 'application/octet-stream'
         self.send_header('Content-Type', mime + ('; charset=utf-8' if file.suffix in ('.html','.js','.css') else ''))
-        self.send_header('Content-Length', str(len(raw)))
-        self.send_header('Cache-Control', 'no-cache')
+        self.send_header('Content-Length', str(len(body)))
+        if use_gzip:
+            self.send_header('Content-Encoding', 'gzip')
+            self.send_header('Vary', 'Accept-Encoding')
+        self.send_header('ETag', etag)
+        self.send_header('Cache-Control', 'public, max-age=3600' if '/vendor/' in path or '/fluent/' in path else 'no-cache')
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_header('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'")
         self.end_headers()
         try:
-            self.wfile.write(raw)
+            self.wfile.write(body)
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             pass
 
@@ -307,10 +426,10 @@ class Handler(BaseHTTPRequestHandler):
                         return self.reply(409, {'error': 'La partida cambió. Actualizá la pantalla.'})
                     if self.path == '/api/strategy':
                         return self.reply(200, state.strategy.update(data, params))
-                    if self.path == '/api/performance':
-                        value = state.performance.view(data, params, state.strategy.read(data)['interventions'])
-                # Solvers run without the application lock, keeping status and imports responsive.
-                if self.path == '/api/matchday':
+                # Solvers and read-only analytics run without the application lock.
+                if self.path == '/api/performance':
+                    value = state.performance.view(data, params, state.strategy.read(data)['interventions'])
+                elif self.path == '/api/matchday':
                     value = state.planning_cache.run(data, 'matchday', params, lambda: plan_matches(data, params))
                 elif self.path == '/api/market/search':
                     value = search_market(data, params)
@@ -324,9 +443,16 @@ class Handler(BaseHTTPRequestHandler):
                 with state.lock:
                     if state.dataset is not data or params.get('dataset_id') != data['id'] or params.get('career_id') != data['career_id']:
                         return self.reply(409, {'error': 'La partida cambió. Actualizá la pantalla.'})
-                    if self.path == '/api/compare':
-                        value = compare_players(data, params)
-                    elif self.path == '/api/scouting/link':
+                if self.path == '/api/compare':
+                    value = compare_players(data, params)
+                    with state.lock:
+                        if state.dataset is not data:
+                            return self.reply(409, {'error': 'La partida cambió durante el cálculo. Volvé a intentarlo.'})
+                    return self.reply(200, value)
+                with state.lock:
+                    if state.dataset is not data or params.get('dataset_id') != data['id'] or params.get('career_id') != data['career_id']:
+                        return self.reply(409, {'error': 'La partida cambió. Actualizá la pantalla.'})
+                    if self.path == '/api/scouting/link':
                         folder = state.store.current()
                         legacy = legacy_scouting(state.storage, folder)
                         if params.get('source_id') != legacy.get('source_id'):
@@ -389,7 +515,7 @@ class Handler(BaseHTTPRequestHandler):
                         state.cache[key] = result
                         while len(state.cache) > 64:
                             state.cache.popitem(last=False)
-            return self.reply(200, dict(result, dataset_id=data['id']))
+            return self.reply(200, compact_analysis_http(dict(result, dataset_id=data['id'])))
         except SnapshotChanged as error:
             return self.reply(409, {'error': str(error)})
         except SolverFailure as error:

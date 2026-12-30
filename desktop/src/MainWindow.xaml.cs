@@ -728,6 +728,7 @@ public partial class MainWindow : Window
             _ => "face"
         };
         _currentPreset = Presets.ByKey(key);
+        InvalidatePresetMismatchCache();
         ApplyAllButton.ToolTip = "Aplicar " + _currentPreset.Name + " a todas las imágenes del pack";
         UpdatePresentation();
         if (showStatus && _rows.Count > 0 && !_busy && !_refreshing)
@@ -769,6 +770,7 @@ public partial class MainWindow : Window
             }, operation.Token);
             operation.Token.ThrowIfCancellationRequested();
             await DisplayRowsAsync(copy, validation);
+            InvalidatePresetMismatchCache();
         }
         catch (OperationCanceledException) { Status("Aplicación de regla cancelada. Se conservó el pack anterior."); return; }
         finally
@@ -794,6 +796,7 @@ public partial class MainWindow : Window
         }
 
         EditRows(() => { foreach (var row in selected) row.Preset = _currentPreset; });
+        InvalidatePresetMismatchCache();
         Status($"✓ Regla '{_currentPreset.Name}' aplicada a {selected.Count:N0} imágenes seleccionadas.");
     }
 

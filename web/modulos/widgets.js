@@ -1,5 +1,5 @@
 import {esc,number,date} from './format.js';
-import {loadScript} from './vendor-loader.js';
+import {loadScript,loadStylesheet} from './vendor-loader.js';
 
 let mountToken=0,charts=[],grid=null,gridReady=false,observer=null,owner=null,mountedId=null,mountedCareer=null,mountedLayout=null,extraGrid=null,extraReady=false,extraKey=null;
 function themePalette() {
@@ -90,7 +90,7 @@ export async function mountWidgets(state) {
   try {
     const loads=[];
     if(needsCharts&&!globalThis.echarts)loads.push(loadScript('/vendor/echarts.min.js'));
-    if(needsMarketGrid&&!globalThis.Tabulator)loads.push(loadScript('/vendor/tabulator.min.js'));
+    if(needsMarketGrid&&!globalThis.Tabulator){loads.push(loadStylesheet('/vendor/tabulator.min.css'));loads.push(loadScript('/vendor/tabulator.min.js'));}
     if(loads.length)await Promise.all(loads);
   } catch { return; }
   if(token!==mountToken||!state.data)return;

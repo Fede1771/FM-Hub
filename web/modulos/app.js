@@ -38,10 +38,11 @@ const state = {data:null, analysis:null, simulation:null, byId:new Map(), prefs:
   currentDraft:null, currentResult:null, currentBusy:false, currentError:'', currentVersion:0, promptDraft:'', overrideDraft:{}, contractsFilter:{urgency:'all',query:''}, filters:{query:'',group:'all',order:'score'}, job:null, sync:null};
 let trackedJob=null, loadVersion=0, saveQueue=Promise.resolve(), stopped=false;
 const handledJobs=new Set();
-const planning=planningController({state,render,toast,showDialog,refresh,saveCurrentDraft,loadDataset});
-const football=footballController({state,render,toast,download});
-const scout=scoutTools({state,render,toast,download});
-const appearance=clubThemeController({state,render,toast,showDialog});
+let renderScheduled = false, pendingFocusHeading = false, renderRafId = 0;
+const planning=planningController({state,render:scheduleRender,toast,showDialog,refresh,saveCurrentDraft,loadDataset});
+const football=footballController({state,render:scheduleRender,toast,download});
+const scout=scoutTools({state,render:scheduleRender,toast,download});
+const appearance=clubThemeController({state,render:scheduleRender,toast,showDialog});
 window.addEventListener('storage',event=>appearance.storage(event));
 
 function toast(message, error=false) {
@@ -66,7 +67,31 @@ function progress() {
   sync.dataset.status=s?.state||'idle';
 }
 
+function scheduleRender({focusHeading=false}={}) {
+  pendingFocusHeading = pendingFocusHeading || focusHeading;
+  if (renderScheduled) return;
+  renderScheduled = true;
+  const flush = () => {
+    const focus = pendingFocusHeading;
+    renderScheduled = false;
+    pendingFocusHeading = false;
+    renderRafId = 0;
+    render({focusHeading: focus});
+  };
+  if (typeof requestAnimationFrame === 'function' && !document.hidden) {
+    renderRafId = requestAnimationFrame(flush);
+  } else {
+    queueMicrotask(flush);
+  }
+}
+
 function render({focusHeading=false}={}) {
+  if (renderScheduled) {
+    renderScheduled = false;
+    pendingFocusHeading = false;
+    if (renderRafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(renderRafId);
+    renderRafId = 0;
+  }
   appearance.apply(state.data);
   const content=$('#content');
   scout.capture(content.querySelector('#staff-import-form'));
@@ -158,13 +183,15 @@ async function persist() {
 async function refresh() {
   if(!state.data) return;
   const data=state.data, prefs=structuredClone(state.prefs), request=gate.begin(data.id);
-  const syncView=()=>{if(['staff','live','scouting','next','performance'].includes(state.view)){$('#content').setAttribute('aria-busy',String(state.busy));progress();}else render();};
+  const syncView=()=>{if(['staff','live','scouting','next','performance'].includes(state.view)){$('#content').setAttribute('aria-busy',String(state.busy));progress();}else scheduleRender();};
   state.busy=true;state.error='';syncView();
   const body={dataset_id:data.id,...prefs};
   try {
-    const analysis=await api('/api/analyze',{method:'POST',body,signal:request.signal});
-    let simulation=null;
-    if(prefs.formation!=='auto') simulation=await api('/api/simulate',{method:'POST',body:{...body,formation:prefs.formation},signal:request.signal});
+    const analysisPromise=api('/api/analyze',{method:'POST',body,signal:request.signal});
+    const simulationPromise=prefs.formation!=='auto'
+      ? api('/api/simulate',{method:'POST',body:{...body,formation:prefs.formation},signal:request.signal})
+      : Promise.resolve(null);
+    const [analysis,simulation]=await Promise.all([analysisPromise,simulationPromise]);
     if(!request.current(state.data?.id)) return;
     state.analysis=analysis;state.simulation=simulation;state.prefs.style=analysis.style;
     state.busy=false;state.overrideDraft={};syncView();await persist();
@@ -213,9 +240,28 @@ async function loadDataset(provided, providedPrefs) {
   } else {
     state.currentDraft.confirmed=false;
   }
-  render();
-  await Promise.all([refresh(),planning.load(data),football.load(data),scout.load().catch(error=>toast(error.message,true))]);
+  state._loadedSections=new Set();
+  const initialTasks=[refresh()];
+  if(['planning','evolution','comparison','scenarios','history'].includes(state.view)){state._loadedSections.add('planning');initialTasks.push(planning.load(data));}
+  if(['scouting','performance','next','strategy'].includes(state.view)){state._loadedSections.add('football');initialTasks.push(football.load(data));}
+  if(['staff','live'].includes(state.view)){state._loadedSections.add('scout');initialTasks.push(scout.load().catch(error=>toast(error.message,true)));}
+  scheduleRender();
+  await Promise.all(initialTasks);
   if(version===loadVersion&&state.view==='comparison')planning.enterComparison();
+}
+
+function ensureViewLoaded(view) {
+  if(!state.data)return;
+  if(!state._loadedSections)state._loadedSections=new Set();
+  if(['planning','evolution','comparison','scenarios','history'].includes(view)&&!state._loadedSections.has('planning')){
+    state._loadedSections.add('planning');planning.load(state.data);
+  }
+  if(['scouting','performance','next','strategy'].includes(view)&&!state._loadedSections.has('football')){
+    state._loadedSections.add('football');football.load(state.data);
+  }
+  if(['staff','live'].includes(view)&&!state._loadedSections.has('scout')){
+    state._loadedSections.add('scout');scout.load().catch(error=>toast(error.message,true));
+  }
 }
 
 async function poll() {
@@ -276,6 +322,7 @@ function navigate(view) {
     auditCurrent();
   }
   render({focusHeading:true});
+  ensureViewLoaded(state.view);
   if(state.view==='comparison'&&state.data)planning.enterComparison();
   if(state.view==='live')scout.loadPresets();
 }
@@ -328,7 +375,7 @@ async function action(name, button) {
   if(name==='refresh-football') {
     if(state.uploadBusy)return;
     const result=await api('/api/tactics/refresh',{method:'POST',body:{dataset_id:state.data.id}});
-    trackedJob=result.job_id;state.uploadBusy=true;state.job={message:'Actualizando calendario, rendimiento y mercado…'};render();return;
+    trackedJob=result.job_id;state.uploadBusy=true;state.job={message:'Actualizando calendario, rendimiento y mercado…'};scheduleRender();return;
   }
   if(name==='edit-current-slot') {
     $('#dialog').close();$('#current-editor-accordion').open=true;const input=$('#current-player-'+button.dataset.index);input?.scrollIntoView({block:'center'});input?.focus({preventScroll:true});return;
@@ -441,7 +488,7 @@ document.addEventListener('click',event=>{
   const button=event.target.closest('[data-action],[data-view],[data-player],[data-current-slot],[data-formation],[data-phase],[data-download-player],[data-contract-filter],[data-scout-pos]');
   if(!button)return;
   Promise.resolve().then(async()=>{
-    if(button.dataset.contractFilter) {state.contractsFilter.urgency=button.dataset.contractFilter;render();return;}
+    if(button.dataset.contractFilter) {state.contractsFilter.urgency=button.dataset.contractFilter;scheduleRender();return;}
     if(button.dataset.scoutPos) {
       state.marketFilters = { ...(state.marketFilters || {query:'',position:'all',age_min:16,age_max:40,max_wage:'',max_value:'',style:state.prefs.style,similar_uid:'',similar_mode:'level'}), position: button.dataset.scoutPos };
       state.view='scouting';
@@ -487,7 +534,7 @@ document.addEventListener('input',event=>{
   if(input.id==='contracts-search') {
     state.contractsFilter.query=input.value;
     clearTimeout(contractsDebounceTimer);
-    contractsDebounceTimer=setTimeout(()=>render(),180);
+    contractsDebounceTimer=setTimeout(()=>scheduleRender(),180);
   }
   if(input.id==='search') {
     state.filters.query=input.value;
@@ -544,7 +591,7 @@ document.addEventListener('change',event=>{
       }
       else draft[field]=input.value;
       saveCurrentDraft({clearResult:true});
-      render();return;
+      scheduleRender();return;
     }
     if(input.dataset.companionCheck || input.dataset.auditCheck) {
       const key = input.dataset.companionCheck || input.dataset.auditCheck;
@@ -584,7 +631,7 @@ document.addEventListener('change',event=>{
       const val = input.value;
       if(val===input.dataset.applied) delete state.overrideDraft[key];
       else state.overrideDraft[key] = val;
-      render();
+      scheduleRender();
     }
     if(input.dataset.available) {const id=Number(input.dataset.available);state.prefs.excluded=input.checked?state.prefs.excluded.filter(x=>x!==id):[...new Set([...state.prefs.excluded,id])];await refresh();}
     if(input.id==='group-filter'||input.id==='sort-order') {state.filters[input.id==='group-filter'?'group':'order']=input.value;$('#results').innerHTML=playerRows(state,state.view);}

@@ -66,7 +66,7 @@ public static class PackMerge {
   var stage=output+".fmhub-"+Guid.NewGuid().ToString("N");Directory.CreateDirectory(stage);
   try {
    var rows=new List<GraphicRow>();int index=0;
-   foreach(var row in selected){token.ThrowIfCancellationRequested();var name=fileName?.Invoke(row)??(++index).ToString("D7")+Path.GetExtension(row.FullPath);var target=Path.Combine(stage,name);CheckFile(row.FullPath);File.Copy(row.FullPath,target,false);CheckFile(row.FullPath);rows.Add(new(){FullPath=target,RelativePath=name,ResourceId=row.ResourceId,Preset=row.Preset});}
+   foreach(var row in selected){token.ThrowIfCancellationRequested();var name=fileName?.Invoke(row)??(++index).ToString("D7")+Path.GetExtension(row.FullPath);var target=Path.Combine(stage,name);CheckFile(row.FullPath);File.Copy(row.FullPath,target,false);rows.Add(new(){FullPath=target,RelativePath=name,ResourceId=row.ResourceId,Preset=row.Preset});}
    StreamingConfig.Save(stage,rows.Select(MappingRecord.FromRow).ToArray(),false,ConfigStamp.Missing,token);
    token.ThrowIfCancellationRequested();Directory.Move(stage,output);
   } catch { // Keep partial artifacts inspectable, never delete a directory recursively.

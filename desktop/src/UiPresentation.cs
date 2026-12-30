@@ -13,13 +13,30 @@ public partial class MainWindow
 
     private Brush ThemeBrush(string key) => (Brush)FindResource(key);
 
+    private int _mismatchCachedCount = -1;
+    private string _mismatchCachedPreset = "";
+    private bool _hasRuleMismatchCache;
+
+    private bool HasRuleMismatch()
+    {
+        if (_rows.Count == 0 || _root is null) return false;
+        if (_mismatchCachedCount == _rows.Count && _mismatchCachedPreset == _currentPreset.Key)
+            return _hasRuleMismatchCache;
+        _mismatchCachedCount = _rows.Count;
+        _mismatchCachedPreset = _currentPreset.Key;
+        _hasRuleMismatchCache = _rows.Any(r => r.Preset.Key != _currentPreset.Key);
+        return _hasRuleMismatchCache;
+    }
+
+    internal void InvalidatePresetMismatchCache() => _mismatchCachedCount = -1;
+
     private void UpdatePresentation()
     {
         if (!_initialized) return;
         var working = _busy || _saving;
         var hasFolder = _root is not null;
         var hasRows = _rows.Count > 0;
-        var hasRuleMismatch = hasFolder && hasRows && _rows.Any(r => r.Preset.Key != _currentPreset.Key);
+        var hasRuleMismatch = hasFolder && hasRows && HasRuleMismatch();
         if (working) GenerateButton.IsEnabled = false;
         FolderBar.Visibility = hasFolder ? Visibility.Visible : Visibility.Collapsed;
         FilterToolbar.Visibility = hasFolder && hasRows ? Visibility.Visible : Visibility.Collapsed;

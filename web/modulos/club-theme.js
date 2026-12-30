@@ -138,12 +138,17 @@ export function clubThemeController({state,render,toast,showDialog}) {
     if(!value||!['classic','custom'].includes(value.mode)||(value.mode==='custom'&&(!validColor(value.primary)||!validColor(value.secondary))))value=null;
     cache.set(key,value);return value;
   }
+  let lastAppliedSig=null;
   function apply(data) {
     const choice=read(data),palette=choice?.mode==='classic'?null:choice?.mode==='custom'?choice:automatic(data);
     const tokens=data?themeTokens(palette):null,root=document.documentElement;
+    const mode=tokens?(choice?.mode==='custom'?'custom':'auto'):'';
+    const sig=tokens?mode+'|'+JSON.stringify(tokens):'';
+    if(sig===lastAppliedSig)return;
+    lastAppliedSig=sig;
     for(const key of applied)root.style.removeProperty(key);applied=[];
     delete root.dataset.clubTheme;
-    if(tokens){for(const [key,value] of Object.entries(tokens))root.style.setProperty(key,value);applied=Object.keys(tokens);root.dataset.clubTheme=choice?.mode==='custom'?'custom':'auto';}
+    if(tokens){for(const [key,value] of Object.entries(tokens))root.style.setProperty(key,value);applied=Object.keys(tokens);root.dataset.clubTheme=mode;}
   }
   function preview(form) {
     const mode=form.elements.mode.value;

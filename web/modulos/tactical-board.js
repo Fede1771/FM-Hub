@@ -1,4 +1,3 @@
-import { GIFEncoder, quantize, applyPalette } from '../vendor/gifenc.esm.js';
 import { esc, number } from './format.js';
 import { loadScript } from './vendor-loader.js';
 
@@ -452,19 +451,23 @@ export async function openTacticalBoard(tactic, initialPhase, byId, showDialog) 
     bgLayer.batchDraw();
   };
 
-  const renderArrows = () => {
-    arrowLayer.destroyChildren();
-    if (!showArrows) {
-      arrowLayer.batchDraw();
-      return;
-    }
+  const arrowByPlayer = new Map();
+  const syncArrow = p => {
     const innerW = PITCH_WIDTH - PADDING * 2;
     const innerH = PITCH_HEIGHT - PADDING * 2;
-    for (const p of players) {
-      const geom = buildArrowGeometry(p.ip, p.oop, innerW, innerH);
-      if (!geom) continue;
-      arrowLayer.add(new Konva.Arrow({
-        points: [geom[0] + PADDING, geom[1] + PADDING, geom[2] + PADDING, geom[3] + PADDING],
+    const geom = buildArrowGeometry(p.ip, p.oop, innerW, innerH);
+    let arrow = arrowByPlayer.get(p.index);
+    if (!showArrows || !geom) {
+      if (arrow) arrow.visible(false);
+      return;
+    }
+    const pts = [geom[0] + PADDING, geom[1] + PADDING, geom[2] + PADDING, geom[3] + PADDING];
+    if (arrow) {
+      arrow.points(pts);
+      arrow.visible(true);
+    } else {
+      arrow = new Konva.Arrow({
+        points: pts,
         pointerLength: 8,
         pointerWidth: 7,
         fill: '#f5c451',
@@ -472,8 +475,14 @@ export async function openTacticalBoard(tactic, initialPhase, byId, showDialog) 
         strokeWidth: 2,
         dash: [5, 4],
         opacity: 0.82,
-      }));
+      });
+      arrowLayer.add(arrow);
+      arrowByPlayer.set(p.index, arrow);
     }
+  };
+
+  const renderArrows = () => {
+    for (const p of players) syncArrow(p);
     arrowLayer.batchDraw();
   };
 
@@ -546,7 +555,10 @@ export async function openTacticalBoard(tactic, initialPhase, byId, showDialog) 
     group.add(circle, shirt, plate, nameText, subText);
     group.on('dragmove', () => {
       p[currentPhase] = fromBoardPx(group.x(), group.y());
-      if (showArrows) renderArrows();
+      if (showArrows) {
+        syncArrow(p);
+        arrowLayer.batchDraw();
+      }
     });
     group.on('dragend', () => {
       statusEl.textContent = `${p.name} movido en fase ${currentPhase === 'ip' ? 'CP' : 'SP'}.`;
@@ -634,6 +646,7 @@ export async function openTacticalBoard(tactic, initialPhase, byId, showDialog) 
     gifBtn.disabled = true;
     statusEl.textContent = 'Generando GIF táctico CP ↔ SP…';
     try {
+      const { GIFEncoder, quantize, applyPalette } = await import('../vendor/gifenc.esm.js');
       const offscreen = document.createElement('canvas');
       const w = 400;
       const h = 500;
@@ -644,6 +657,7 @@ export async function openTacticalBoard(tactic, initialPhase, byId, showDialog) 
       const gif = GIFEncoder();
 
       for (let i = 0; i < frames.length; i++) {
+        if (i > 0 && i % 3 === 0) await new Promise(r => setTimeout(r, 0));
         const phaseLabel = i < frames.length / 2 ? `${tactic.name || 'Táctica'} · CP → SP` : `${tactic.name || 'Táctica'} · SP → CP`;
         drawCanvasPitch(ctx, w, h, phaseLabel);
 

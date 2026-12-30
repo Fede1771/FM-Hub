@@ -18,11 +18,25 @@ class StrategyStore:
 
     def read(self, data):
         path = self.path(data)
-        value = read_json(path)
-        if value is None and not path.exists():
-            value = {'schema_version': 1, 'career_id': data['career_id'], 'match_settings': {}, 'market_presets': [], 'interventions': []}
-        if not isinstance(value, dict) or value.get('schema_version') != 1 or value.get('career_id') != data['career_id'] or not isinstance(value.get('match_settings'), dict) or not isinstance(value.get('market_presets'), list) or not isinstance(value.get('interventions'), list):
-            raise ValueError('No se pudo leer la planificación adicional; el archivo se conserva.')
+        mtime = None
+        try:
+            mtime = path.stat().st_mtime_ns
+        except OSError:
+            pass
+        cache = getattr(self, '_cache', None)
+        if cache is None:
+            cache = {}
+            self._cache = cache
+        cached = cache.get(str(path))
+        if cached is not None and cached[0] == mtime:
+            value = cached[1]
+        else:
+            value = read_json(path)
+            if value is None and not path.exists():
+                value = {'schema_version': 1, 'career_id': data['career_id'], 'match_settings': {}, 'market_presets': [], 'interventions': []}
+            if not isinstance(value, dict) or value.get('schema_version') != 1 or value.get('career_id') != data['career_id'] or not isinstance(value.get('match_settings'), dict) or not isinstance(value.get('market_presets'), list) or not isinstance(value.get('interventions'), list):
+                raise ValueError('No se pudo leer la planificación adicional; el archivo se conserva.')
+            cache[str(path)] = (mtime, value)
         value = deepcopy(value)
         if value.get('match_settings', {}).get('dataset_id') != data['id']:
             value['match_settings'].pop('availability', None)
@@ -62,7 +76,11 @@ class StrategyStore:
                 'recorded_at': datetime.now(timezone.utc).isoformat()})
         else:
             raise ValueError('Acción de planificación desconocida.')
-        atomic_json(self.path(data), value, backup=True)
+        path = self.path(data)
+        atomic_json(path, value, backup=True)
+        cache = getattr(self, '_cache', None)
+        if cache is not None:
+            cache.pop(str(path), None)
         return value
 
 

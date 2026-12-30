@@ -163,15 +163,15 @@ class SaveWatcher:
                 self.retry_at = time.monotonic() + min(60, 2**min(self.failures, 6))
             self.pending = None
 
-    def get_status(self):
+    def get_status(self, include_saves=True):
         self._refresh_pending()
-        saves = self.list_saves()
+        saves = self.list_saves() if include_saves else []
         with self._lock:
             cfg, pending, error = dict(self.config), self.pending, self.last_error
             last_time, last_save = self.last_sync_time, self.last_sync_save
-        folder_exists = Path(cfg['watch_folder']).is_dir()
-        active = next((s for s in saves if s['filename'] == cfg['target_save']), None) if cfg['target_save'] else next(iter(saves), None)
-        status = 'paused' if not cfg['enabled'] else 'folder_not_found' if not folder_exists else 'syncing' if pending else 'error' if error else 'watching' if active else 'idle'
+        folder_exists = Path(cfg['watch_folder']).is_dir() if include_saves else True
+        active = next((s for s in saves if s['filename'] == cfg['target_save']), None) if (include_saves and cfg['target_save']) else (next(iter(saves), None) if include_saves else None)
+        status = 'paused' if not cfg['enabled'] else 'folder_not_found' if (include_saves and not folder_exists) else 'syncing' if pending else 'error' if error else 'watching' if (active or not include_saves) else 'idle'
         return {**cfg, 'folder_exists': folder_exists, 'state': status,
                 'active_file': active['filename'] if active else None,
                 'active_file_size_mb': active['size_mb'] if active else None,

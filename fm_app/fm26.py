@@ -389,7 +389,8 @@ def player_instructions(player, role, context=None):
                 item.update(value_en=None, value='Desconocido (tapado por ayuda emergente en FM26)',
                             origin='role', reason='Valor bloqueado pero no visible en la evidencia.')
 
-    result.sort(key=lambda item: PLAYER_MENU[phase].index(item['id']))
+    _order = _PLAYER_MENU_ORDER[phase]
+    result.sort(key=lambda item: _order[item['id']])
     return result
 
 
@@ -514,13 +515,191 @@ def effective_team_plan(style, overrides=None):
     return selected
 
 
+_PLAYER_MENU_ORDER = {phase: {key: idx for idx, key in enumerate(keys)} for phase, keys in PLAYER_MENU.items()}
+
+
+def _team_instruction_reason(key, value, avg, defenders, slow, style):
+    if key == 'passing_directness':
+        return (
+            f'Pases cortos para dominar la posesión; primer toque medio {avg("first_touch"):.1f} y pase {avg("passing"):.1f}.'
+            if 'Short' in value else
+            f'Pases directos para transiciones verticales rápidas (técnica media {avg("technique"):.1f}).'
+        )
+    if key == 'tempo':
+        return (
+            f'Ritmo controlado para desgastar al rival con posesión paciente; decisiones medias {avg("decisions"):.1f} y serenidad {avg("composure"):.1f}.'
+            if 'Lower' in value else
+            f'Ritmo alto para sorprender al bloque rival; aceleración media {avg("acceleration"):.1f} y resistencia {avg("stamina"):.1f}.'
+        )
+    if key == 'attacking_transition_ip':
+        return (
+            'Conserva la estructura táctica tras recuperar para asegurar la posesión y evitar contraataques rivales desprotegidos.'
+            if value == 'Hold Shape' else
+            'Transición ofensiva rápida: busca atacar los espacios inmediatos antes de que el rival se reorganice defensivamente.'
+        )
+    if key == 'creative_freedom_ip':
+        return (
+            f'Equilibrio entre rigor táctico y libertad de movimientos; decisiones medias {avg("decisions"):.1f}.'
+            if value == 'Balanced' else
+            f'Mayor libertad e inventiva en tres cuartos de cancha; talento medio {avg("flair"):.1f} y visión {avg("vision"):.1f}.'
+            if 'Expressive' in value else
+            'Máxima disciplina táctica para que cada jugador mantenga su función sin correr riesgos innecesarios.'
+        )
+    if key == 'time_wasting':
+        return (
+            'Mantiene la fluidez del juego y la intensidad competitiva sin especular ni frenar el ritmo.'
+            if 'Less' in value else
+            'Ralentiza las reanudaciones para pausar el trámite del partido y asegurar el resultado favorable.'
+        )
+    if key == 'play_for_set_pieces_ip':
+        return (
+            f'Busca faltas y córners para explotar el juego aéreo del equipo; remate de cabeza medio {avg("heading"):.1f}.'
+            if 'Play for' in value else
+            'Prioriza la continuidad del juego dinámico con pelota en movimiento.'
+        )
+    if key == 'build_up_strategy_ip':
+        return (
+            f'Atrae la presión rival y sale jugando limpio desde el fondo; pases medios {avg("passing"):.1f} y serenidad {avg("composure"):.1f}.'
+            if 'Play Through' in value else
+            'Supera la primera línea de presión con pases largos o directos hacia los volantes y extremos.'
+        )
+    if key == 'goal_kicks_ip':
+        return (
+            'Saque en corto para mantener el control del balón y construir el ataque con los centrales abiertos.'
+            if value == 'Short' else
+            'Distribución mixta o larga según la presión alta que ejerza el rival.'
+        )
+    if key == 'gk_distribution_speed_ip':
+        return (
+            '💡 Recomendación: Con ritmo bajo y pases cortos, apurar al arquero puede causar pérdidas si la zaga aún no tomó amplitud. Evaluá pausar la salida.'
+            if 'Quickly' in value else
+            'El arquero toma dos segundos antes de jugar para que los laterales ganen la banda y los centrales se ubiquen.'
+        )
+    if key == 'gk_distribution_ip':
+        return (
+            'Salida con centrales abiertos para iniciar la fase de construcción desde el fondo con superioridad.'
+            if 'Center-Backs' in value or 'Centre-Backs' in value else
+            'Distribución dirigida a los costados para activar inmediatamente a los laterales en campo propio.'
+            if 'Full-Backs' in value or 'Flanks' in value else
+            'Distribución hacia el organizador para que tome la manija de la creación desde el primer pase.'
+        )
+    if key == 'progress_through_ip':
+        return (
+            'Progresión equilibrada: utiliza tanto las bandas como el carril interior según los espacios libres.'
+            if value == 'Balanced' else
+            'Concentra los avances por los costados para generar superioridad con laterales y extremos.'
+            if 'Flanks' in value else
+            'Canaliza la progresión por el centro para conectar con los mediocampistas organizadores.'
+        )
+    if key == 'pass_reception_ip':
+        return (
+            f'Pases al pie para asegurar el control y reducir pérdidas; primer toque medio {avg("first_touch"):.1f}.'
+            if 'Feet' in value or 'to Feet' in value else
+            f'Pases al espacio aprovechando la velocidad y aceleración de los atacantes (media {avg("pace"):.1f}).'
+        )
+    if key == 'dribbling_ip':
+        return (
+            'Privilegia la circulación de balón y los apoyos colectivos por sobre la conducción individual.'
+            if 'Discourage' in value else
+            f'Fomenta el uno contra uno de los extremos y mediapuntas; regate medio {avg("dribbling"):.1f}.'
+        )
+    if key == 'overlap_ip':
+        return (
+            '💡 Consejo táctico: Activar "Doblar por fuera" permite que tus laterales desdoblen a los extremos y abran defensas replegadas 2 vs 1.'
+            if 'Balanced' in value else
+            'Los laterales se proyectan por la banda para generar centros constantes y desdoblar a los extremos.'
+        )
+    if key == 'underlap_ip':
+        return (
+            'Los laterales trazan diagonales hacia el centro para generar superioridad interior en tres cuartos.'
+            if 'Underlap' in value else
+            'Mantiene los desdoblamientos equilibrados según la situación de la jugada.'
+        )
+    if key == 'patience_ip':
+        return (
+            f'Paciencia para entrar al área: elabora la jugada hasta encontrar remates claros de alto xG (serenidad {avg("composure"):.1f}).'
+            if 'Work Ball' in value else
+            'Busca centros tempranos para sorprender a la zaga rival antes de que se posicione.'
+        )
+    if key == 'shots_from_distance_ip':
+        return (
+            f'Desalienta los tiros de larga distancia para no desperdiciar posesiones en remates de bajo porcentaje (tiros lejanos {avg("long_shots"):.1f}).'
+            if 'Discourage' in value else
+            f'Alienta a probar al arquero desde afuera del área; remates lejanos medios {avg("long_shots"):.1f}.'
+        )
+    if key == 'crossing_style_ip':
+        return (
+            'Centros rasos al primer palo o punto penal, ideales para delanteros dinámicos y llegadores desde segunda línea.'
+            if 'Low' in value else
+            f'Centros colgados o tensos para aprovechar la envergadura y potencia aérea de los atacantes (salto {avg("jumping_reach"):.1f}).'
+        )
+    if key == 'line_of_engagement_oop':
+        return (
+            '💡 Recomendación: Con contrapresión insistente, el bloque medio puede dividir al equipo. Si buscás dominar arriba, subí a "Bloque alto".'
+            if value == 'Mid Block' else
+            'Bloque alto: asfixia la salida del rival en su propio campo forzando errores y recuperaciones cercanas al arco.'
+            if 'High' in value else
+            'Bloque bajo: protege el área propia y reduce los espacios a espaldas de la defensa.'
+        )
+    if key == 'defensive_line_oop':
+        return (
+            ('Hay un central con velocidad menor de 13: se evita subir más la línea.' if slow else f'Revisar la respuesta de los centrales a balones a su espalda (velocidad media {sum(p["attributes"]["pace"] for p in defenders)/len(defenders):.1f}).')
+            if value == 'Standard' else
+            'Línea defensiva adelantada para achicar la distancia con el mediocampo y asfixiar al rival.'
+        )
+    if key == 'defensive_line_behaviour_oop':
+        return (
+            'La zaga da un paso al frente para provocar el fuera de juego del atacante y achicar espacios entre líneas.'
+            if 'Step Up' in value else
+            'La zaga retrocede con cautela protegiendo el espacio a su espalda ante balones largos rivales.'
+        )
+    if key == 'trigger_press_oop':
+        return (
+            f'Resistencia media {avg("stamina"):.1f} y sacrificio {avg("work_rate"):.1f}. Presión insistente sobre el portador.'
+            if 'More' in value else
+            'Presión equilibrada para dosificar el esfuerzo físico y conservar las líneas compactas.'
+        )
+    if key == 'defensive_transition_oop':
+        return (
+            f'Resistencia media {avg("stamina"):.1f}; la contrapresión se modera si es menor de 12. Recuperación inmediata tras pérdida.'
+            if 'Counter-Press' in value else
+            'Reagrupamiento defensivo inmediato tras perder el balón para proteger el arco propio ordenadamente.'
+        )
+    if key == 'short_goalkeeper_distribution_oop':
+        return (
+            'Tapa las opciones de pase corto del portero rival forzándolo a despejar en largo y dividir la pelota.'
+            if value in ('Yes', True) else
+            'Permite la salida rival para esperarlo ordenadamente en campo propio.'
+        )
+    if key == 'pressing_trap_oop':
+        return (
+            'Trampa hacia dentro: orienta la presión para forzar al rival a jugar por el medio, donde el doble pivote y centrales recuperan balones.'
+            if 'Inside' in value else
+            'Trampa hacia fuera: empuja el juego rival hacia la banda para acorralarlo contra la línea de cal.'
+        )
+    if key == 'cross_engagement_oop':
+        return (
+            'Los laterales y extremos enciman rápidamente al portador de la pelota para tapar centros al área.'
+            if 'Stop' in value else
+            'Invita los centros rivales confiando en la superioridad aérea y despejes de los centrales.'
+        )
+    return f'Instrucción coordinada con el estilo {style}.'
+
+
 def team_instructions(players,style,overrides=None):
 
     if not players:
 
         return []
 
-    def avg(key):return sum(p['attributes'][key] for p in players)/len(players)
+    n_players = len(players)
+    avg_cache = {}
+    def avg(key):
+        val = avg_cache.get(key)
+        if val is None:
+            val = sum(p['attributes'][key] for p in players) / n_players
+            avg_cache[key] = val
+        return val
 
     selected = effective_team_plan(style, overrides)
 
@@ -550,287 +729,7 @@ def team_instructions(players,style,overrides=None):
 
         is_override = bool(overrides and key in overrides)
 
-        evidence = {
-
-            'passing_directness': (
-
-                f'Pases cortos para dominar la posesión; primer toque medio {avg("first_touch"):.1f} y pase {avg("passing"):.1f}.'
-
-                if 'Short' in value else
-
-                f'Pases directos para transiciones verticales rápidas (técnica media {avg("technique"):.1f}).'
-
-            ),
-
-            'tempo': (
-
-                f'Ritmo controlado para desgastar al rival con posesión paciente; decisiones medias {avg("decisions"):.1f} y serenidad {avg("composure"):.1f}.'
-
-                if 'Lower' in value else
-
-                f'Ritmo alto para sorprender al bloque rival; aceleración media {avg("acceleration"):.1f} y resistencia {avg("stamina"):.1f}.'
-
-            ),
-
-            'attacking_transition_ip': (
-
-                'Conserva la estructura táctica tras recuperar para asegurar la posesión y evitar contraataques rivales desprotegidos.'
-
-                if value == 'Hold Shape' else
-
-                'Transición ofensiva rápida: busca atacar los espacios inmediatos antes de que el rival se reorganice defensivamente.'
-
-            ),
-
-            'creative_freedom_ip': (
-
-                f'Equilibrio entre rigor táctico y libertad de movimientos; decisiones medias {avg("decisions"):.1f}.'
-
-                if value == 'Balanced' else
-
-                f'Mayor libertad e inventiva en tres cuartos de cancha; talento medio {avg("flair"):.1f} y visión {avg("vision"):.1f}.'
-
-                if 'Expressive' in value else
-
-                'Máxima disciplina táctica para que cada jugador mantenga su función sin correr riesgos innecesarios.'
-
-            ),
-
-            'time_wasting': (
-
-                'Mantiene la fluidez del juego y la intensidad competitiva sin especular ni frenar el ritmo.'
-
-                if 'Less' in value else
-
-                'Ralentiza las reanudaciones para pausar el trámite del partido y asegurar el resultado favorable.'
-
-            ),
-
-            'play_for_set_pieces_ip': (
-
-                f'Busca faltas y córners para explotar el juego aéreo del equipo; remate de cabeza medio {avg("heading"):.1f}.'
-
-                if 'Play for' in value else
-
-                'Prioriza la continuidad del juego dinámico con pelota en movimiento.'
-
-            ),
-
-            'build_up_strategy_ip': (
-
-                f'Atrae la presión rival y sale jugando limpio desde el fondo; pases medios {avg("passing"):.1f} y serenidad {avg("composure"):.1f}.'
-
-                if 'Play Through' in value else
-
-                'Supera la primera línea de presión con pases largos o directos hacia los volantes y extremos.'
-
-            ),
-
-            'goal_kicks_ip': (
-
-                'Saque en corto para mantener el control del balón y construir el ataque con los centrales abiertos.'
-
-                if value == 'Short' else
-
-                'Distribución mixta o larga según la presión alta que ejerza el rival.'
-
-            ),
-
-            'gk_distribution_speed_ip': (
-
-                '💡 Recomendación: Con ritmo bajo y pases cortos, apurar al arquero puede causar pérdidas si la zaga aún no tomó amplitud. Evaluá pausar la salida.'
-
-                if 'Quickly' in value else
-
-                'El arquero toma dos segundos antes de jugar para que los laterales ganen la banda y los centrales se ubiquen.'
-
-            ),
-
-            'gk_distribution_ip': (
-
-                'Salida con centrales abiertos para iniciar la fase de construcción desde el fondo con superioridad.'
-
-                if 'Center-Backs' in value or 'Centre-Backs' in value else
-
-                'Distribución dirigida a los costados para activar inmediatamente a los laterales en campo propio.'
-
-                if 'Full-Backs' in value or 'Flanks' in value else
-
-                'Distribución hacia el organizador para que tome la manija de la creación desde el primer pase.'
-
-            ),
-
-            'progress_through_ip': (
-
-                'Progresión equilibrada: utiliza tanto las bandas como el carril interior según los espacios libres.'
-
-                if value == 'Balanced' else
-
-                'Concentra los avances por los costados para generar superioridad con laterales y extremos.'
-
-                if 'Flanks' in value else
-
-                'Canaliza la progresión por el centro para conectar con los mediocampistas organizadores.'
-
-            ),
-
-            'pass_reception_ip': (
-
-                f'Pases al pie para asegurar el control y reducir pérdidas; primer toque medio {avg("first_touch"):.1f}.'
-
-                if 'Feet' in value or 'to Feet' in value else
-
-                f'Pases al espacio aprovechando la velocidad y aceleración de los atacantes (media {avg("pace"):.1f}).'
-
-            ),
-
-            'dribbling_ip': (
-
-                'Privilegia la circulación de balón y los apoyos colectivos por sobre la conducción individual.'
-
-                if 'Discourage' in value else
-
-                f'Fomenta el uno contra uno de los extremos y mediapuntas; regate medio {avg("dribbling"):.1f}.'
-
-            ),
-
-            'overlap_ip': (
-
-                '💡 Consejo táctico: Activar "Doblar por fuera" permite que tus laterales desdoblen a los extremos y abran defensas replegadas 2 vs 1.'
-
-                if 'Balanced' in value else
-
-                'Los laterales se proyectan por la banda para generar centros constantes y desdoblar a los extremos.'
-
-            ),
-
-            'underlap_ip': (
-
-                'Los laterales trazan diagonales hacia el centro para generar superioridad interior en tres cuartos.'
-
-                if 'Underlap' in value else
-
-                'Mantiene los desdoblamientos equilibrados según la situación de la jugada.'
-
-            ),
-
-            'patience_ip': (
-
-                f'Paciencia para entrar al área: elabora la jugada hasta encontrar remates claros de alto xG (serenidad {avg("composure"):.1f}).'
-
-                if 'Work Ball' in value else
-
-                'Busca centros tempranos para sorprender a la zaga rival antes de que se posicione.'
-
-            ),
-
-            'shots_from_distance_ip': (
-
-                f'Desalienta los tiros de larga distancia para no desperdiciar posesiones en remates de bajo porcentaje (tiros lejanos {avg("long_shots"):.1f}).'
-
-                if 'Discourage' in value else
-
-                f'Alienta a probar al arquero desde afuera del área; remates lejanos medios {avg("long_shots"):.1f}.'
-
-            ),
-
-            'crossing_style_ip': (
-
-                'Centros rasos al primer palo o punto penal, ideales para delanteros dinámicos y llegadores desde segunda línea.'
-
-                if 'Low' in value else
-
-                f'Centros colgados o tensos para aprovechar la envergadura y potencia aérea de los atacantes (salto {avg("jumping_reach"):.1f}).'
-
-            ),
-
-            'line_of_engagement_oop': (
-
-                '💡 Recomendación: Con contrapresión insistente, el bloque medio puede dividir al equipo. Si buscás dominar arriba, subí a "Bloque alto".'
-
-                if value == 'Mid Block' else
-
-                'Bloque alto: asfixia la salida del rival en su propio campo forzando errores y recuperaciones cercanas al arco.'
-
-                if 'High' in value else
-
-                'Bloque bajo: protege el área propia y reduce los espacios a espaldas de la defensa.'
-
-            ),
-
-            'defensive_line_oop': (
-
-                ('Hay un central con velocidad menor de 13: se evita subir más la línea.' if slow else f'Revisar la respuesta de los centrales a balones a su espalda (velocidad media {sum(p["attributes"]["pace"] for p in defenders)/len(defenders):.1f}).')
-
-                if value == 'Standard' else
-
-                'Línea defensiva adelantada para achicar la distancia con el mediocampo y asfixiar al rival.'
-
-            ),
-
-            'defensive_line_behaviour_oop': (
-
-                'La zaga da un paso al frente para provocar el fuera de juego del atacante y achicar espacios entre líneas.'
-
-                if 'Step Up' in value else
-
-                'La zaga retrocede con cautela protegiendo el espacio a su espalda ante balones largos rivales.'
-
-            ),
-
-            'trigger_press_oop': (
-
-                f'Resistencia media {avg("stamina"):.1f} y sacrificio {avg("work_rate"):.1f}. Presión insistente sobre el portador.'
-
-                if 'More' in value else
-
-                'Presión equilibrada para dosificar el esfuerzo físico y conservar las líneas compactas.'
-
-            ),
-
-            'defensive_transition_oop': (
-
-                f'Resistencia media {avg("stamina"):.1f}; la contrapresión se modera si es menor de 12. Recuperación inmediata tras pérdida.'
-
-                if 'Counter-Press' in value else
-
-                'Reagrupamiento defensivo inmediato tras perder el balón para proteger el arco propio ordenadamente.'
-
-            ),
-
-            'short_goalkeeper_distribution_oop': (
-
-                'Tapa las opciones de pase corto del portero rival forzándolo a despejar en largo y dividir la pelota.'
-
-                if value in ('Yes', True) else
-
-                'Permite la salida rival para esperarlo ordenadamente en campo propio.'
-
-            ),
-
-            'pressing_trap_oop': (
-
-                'Trampa hacia dentro: orienta la presión para forzar al rival a jugar por el medio, donde el doble pivote y centrales recuperan balones.'
-
-                if 'Inside' in value else
-
-                'Trampa hacia fuera: empuja el juego rival hacia la banda para acorralarlo contra la línea de cal.'
-
-            ),
-
-            'cross_engagement_oop': (
-
-                'Los laterales y extremos enciman rápidamente al portador de la pelota para tapar centros al área.'
-
-                if 'Stop' in value else
-
-                'Invita los centros rivales confiando en la superioridad aérea y despejes de los centrales.'
-
-            )
-
-        }
-
-        reason = (PROMPT_REASONS.get(key, 'Ajustado específicamente según tu planteo táctico personalizado.') if is_override else evidence.get(key, f'Instrucción coordinada con el estilo {style}.'))
+        reason = (PROMPT_REASONS.get(key, 'Ajustado específicamente según tu planteo táctico personalizado.') if is_override else _team_instruction_reason(key, value, avg, defenders, slow, style))
 
         output.append(instruction('team',key,value,reason,origin='prompt' if is_override else 'style'))
 

@@ -29,6 +29,49 @@ def normalized(text):
     return ''.join(c for c in unicodedata.normalize('NFD', str(text)) if not unicodedata.combining(c)).lower()
 
 
+from collections import OrderedDict
+import threading
+
+_MARKET_PROFILE_CACHE = OrderedDict()
+_MARKET_CACHE_LOCK = threading.Lock()
+_MARKET_CACHE_MAX = 8
+_COMPACT_MARKET_KEYS = ('uid', 'name', 'club_name', 'age', 'position_primary', 'best_role', 'best_role_id', 'score', 'similarity', 'transfer_value', 'wage', 'natural_positions', 'scoring_style')
+
+
+def _get_market_index(data, style):
+    dataset_id = data.get('id')
+    if not dataset_id:
+        return None
+    key = (dataset_id, style)
+    with _MARKET_CACHE_LOCK:
+        cached = _MARKET_PROFILE_CACHE.get(key)
+        if cached is not None:
+            _MARKET_PROFILE_CACHE.move_to_end(key)
+            return cached
+    entries = []
+    aliases = {'DFI':'LTI','DFD':'LTD','MPC':'MP','MPI':'EXI','MPD':'EXD'}
+    for original in data.get('scouting', []):
+        norm_text = normalized(original['name']+' '+str(original.get('club_name', '')))
+        raw_pos = set(original.get('natural_positions') or []) | {original.get('position_primary')}
+        norm_pos = {aliases.get(p, POS_CODES_ES.get(p, p)) for p in raw_pos if p}
+        row = dict(original)
+        if style == 'possession' and row.get('scoring_style') == 'possession' and row.get('score') is not None:
+            pass
+        else:
+            player = scout_player(row)
+            if player:
+                prof = profile(player, style)
+                row.update(score=prof['score'], best_role=prof['role_name'], best_role_id=prof['best_role'], scoring_style=style)
+            elif row.get('scoring_style') != style:
+                row['score'] = None
+        entries.append((norm_text, norm_pos, row))
+    with _MARKET_CACHE_LOCK:
+        _MARKET_PROFILE_CACHE[key] = entries
+        while len(_MARKET_PROFILE_CACHE) > _MARKET_CACHE_MAX:
+            _MARKET_PROFILE_CACHE.popitem(last=False)
+    return entries
+
+
 def search_market(data, params):
     query = params.get('query', '')
     if not isinstance(query, str) or len(query) > 120:
@@ -45,28 +88,46 @@ def search_market(data, params):
     norm_query = normalized(query) if query else ''
     aliases = {'DFI':'LTI','DFD':'LTD','MPC':'MP','MPI':'EXI','MPD':'EXD'}
     requested = aliases.get(position, POS_CODES_ES.get(position, position))
+    compact = bool(params.get('compact'))
+    index = _get_market_index(data, style)
     rows = []
-    for original in data.get('scouting', []):
-        if norm_query and norm_query not in normalized(original['name']+' '+str(original.get('club_name', ''))):
-            continue
-        age = original.get('age')
-        if age is None or not age_min <= age <= age_max:
-            continue
-        if max_wage is not None and (original.get('wage') is None or original['wage'] > max_wage):
-            continue
-        if max_value is not None and (original.get('transfer_value') is None or original['transfer_value'] > max_value):
-            continue
-        positions = set(original.get('natural_positions') or []) | {original.get('position_primary')}
-        if position != 'all' and requested not in {aliases.get(p, POS_CODES_ES.get(p, p)) for p in positions}:
-            continue
-        row = dict(original)
-        player = scout_player(row)
-        if player:
-            prof = profile(player, style)
-            row.update(score=prof['score'], best_role=prof['role_name'], best_role_id=prof['best_role'], scoring_style=style)
-        elif row.get('scoring_style') != style:
-            row['score'] = None
-        rows.append(row)
+    if index is not None:
+        for norm_text, norm_pos, cached_row in index:
+            if norm_query and norm_query not in norm_text:
+                continue
+            age = cached_row.get('age')
+            if age is None or not age_min <= age <= age_max:
+                continue
+            if max_wage is not None and (cached_row.get('wage') is None or cached_row['wage'] > max_wage):
+                continue
+            if max_value is not None and (cached_row.get('transfer_value') is None or cached_row['transfer_value'] > max_value):
+                continue
+            if position != 'all' and requested not in norm_pos:
+                continue
+            rows.append(dict(cached_row))
+    else:
+        for original in data.get('scouting', []):
+            if norm_query and norm_query not in normalized(original['name']+' '+str(original.get('club_name', ''))):
+                continue
+            age = original.get('age')
+            if age is None or not age_min <= age <= age_max:
+                continue
+            if max_wage is not None and (original.get('wage') is None or original['wage'] > max_wage):
+                continue
+            if max_value is not None and (original.get('transfer_value') is None or original['transfer_value'] > max_value):
+                continue
+            positions = set(original.get('natural_positions') or []) | {original.get('position_primary')}
+            if position != 'all' and requested not in {aliases.get(p, POS_CODES_ES.get(p, p)) for p in positions}:
+                continue
+            row = dict(original)
+            if not (style == 'possession' and row.get('scoring_style') == 'possession' and row.get('score') is not None):
+                player = scout_player(row)
+                if player:
+                    prof = profile(player, style)
+                    row.update(score=prof['score'], best_role=prof['role_name'], best_role_id=prof['best_role'], scoring_style=style)
+                elif row.get('scoring_style') != style:
+                    row['score'] = None
+            rows.append(row)
     similarity = None
     if params.get('similar_uid') not in (None, ''):
         from fm_app.similarity import rank_similar
@@ -82,6 +143,8 @@ def search_market(data, params):
         limit = integer(params.get('limit', 100), 'Límite', 1, 500)
         rows = rows[offset:offset+limit]
         page_meta = {'total': total, 'offset': offset, 'limit': limit, 'has_more': offset + limit < total}
+    if compact:
+        rows = [{k: r.get(k) for k in _COMPACT_MARKET_KEYS} for r in rows]
     return {'dataset_id': data['id'], 'career_id': data['career_id'], 'rows': rows,
             'count': total, **page_meta, 'similarity': similarity, 'source': data.get('scouting_source', {}), 'style': style,
             'limits': 'El índice de mercado evalúa el encaje individual con posesión para el estilo elegido. Disponibilidad, conocimiento del ojeador, elegibilidad, precio negociado y moneda deben confirmarse en FM. Los importes conservan la unidad monetaria de los datos de origen.'}
@@ -153,7 +216,7 @@ def plan_recruitment(data, params):
     model.add(total <= math.floor(budget)); model.add(sum(buy.values()) <= maximum)
     if wage_limit is not None:
         model.add(sum(math.ceil(wages[uid] or 0)*v for uid, v in buy.items()) <= math.floor(wage_limit))
-    quality = sum(round(choices[p['uid'], i][2]*100)*v for (uid, i), v in x.items() for p in pool if p['uid'] == uid)
+    quality = sum(round(choices[uid, i][2]*100)*v for (uid, i), v in x.items())
     model.maximize(quality*(math.floor(budget)+1)-total)
     solver = cp_model.CpSolver(); solver.parameters.max_time_in_seconds = seconds; solver.parameters.num_search_workers = 1
     status = solver.solve(model)

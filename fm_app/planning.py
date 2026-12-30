@@ -26,15 +26,33 @@ class PlanningStore:
 
     def read(self, data):
         path = self.path(data['career_id'])
-        value = read_json(path)
-        if value is None and not path.exists():
-            value = {'schema_version': 1, 'career_id': data['career_id'], 'scenarios': [], 'history': []}
-        if not isinstance(value, dict) or value.get('schema_version') != 1 or value.get('career_id') != data['career_id'] or not isinstance(value.get('scenarios'), list) or not isinstance(value.get('history'), list):
-            raise ValueError('No se pudo leer la planificación guardada. El archivo original se conserva para recuperarlo.')
+        mtime = None
+        try:
+            mtime = path.stat().st_mtime_ns
+        except OSError:
+            pass
+        cache = getattr(self, '_cache', None)
+        if cache is None:
+            cache = {}
+            self._cache = cache
+        cached = cache.get(str(path))
+        if cached is not None and cached[0] == mtime:
+            value = cached[1]
+        else:
+            value = read_json(path)
+            if value is None and not path.exists():
+                value = {'schema_version': 1, 'career_id': data['career_id'], 'scenarios': [], 'history': []}
+            if not isinstance(value, dict) or value.get('schema_version') != 1 or value.get('career_id') != data['career_id'] or not isinstance(value.get('scenarios'), list) or not isinstance(value.get('history'), list):
+                raise ValueError('No se pudo leer la planificación guardada. El archivo original se conserva para recuperarlo.')
+            cache[str(path)] = (mtime, value)
         return {**value, 'dataset_id': data['id']}
 
     def write(self, data, value):
-        atomic_json(self.path(data['career_id']), value, backup=True)
+        path = self.path(data['career_id'])
+        atomic_json(path, value, backup=True)
+        cache = getattr(self, '_cache', None)
+        if cache is not None:
+            cache.pop(str(path), None)
 
     def record(self, data):
         value = self.read(data)

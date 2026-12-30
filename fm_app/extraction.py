@@ -84,11 +84,14 @@ def main():
 
             try:
                 stats_table = career.player_season_stats()
+                stats_by_player_club = {}
+                for st in stats_table:
+                    stats_by_player_club.setdefault((st.player_uid, st.club_uid), []).append(st)
                 loans_json_path = args.output / "loaned_out.json"
                 loans_data = json.loads(loans_json_path.read_text(encoding="utf-8"))
                 for item in loans_data:
                     uid = item.get("uid")
-                    st_rows = list(stats_table.filter(lambda st: st.player_uid == uid and st.club_uid == item.get("club_uid")))
+                    st_rows = stats_by_player_club.get((uid, item.get("club_uid")), [])
                     overall = [r for r in st_rows if r.kind.name == "OVERALL"]
                     league = [r for r in st_rows if r.kind.name == "LEAGUE"]
                     chosen = overall[0] if overall else (league[0] if league else (st_rows[0] if st_rows else None))
@@ -119,9 +122,11 @@ def main():
                 print(f"Warning: could not extract season stats for loaned players: {e}", flush=True)
             errors = []
             missing = Counter()
-            all_club_players = list(squad) + list(loaned_out)
+            loaned_out_list = list(loaned_out)
+            loaned_uids = {p.uid for p in loaned_out_list}
+            all_club_players = list(squad) + loaned_out_list
             for p in all_club_players:
-                prefix = f"Loaned player {p.name}" if p in loaned_out else f"{p.name}"
+                prefix = f"Loaned player {p.name}" if p.uid in loaned_uids else f"{p.name}"
                 for field in ("name", "age", "birth_date", "attributes", "positions"):
                     if getattr(p, field) is None:
                         missing[field] += 1

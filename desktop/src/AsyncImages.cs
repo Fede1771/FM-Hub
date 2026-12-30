@@ -82,7 +82,15 @@ public static class AsyncImageCache
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return null; }
         var key = width + "|" + fullPath;
         int generation;
-        lock (Sync) generation = _generation;
+        lock (Sync)
+        {
+            generation = _generation;
+            if (Cache.TryGetValue(key, out var warm))
+            {
+                Recent.Remove(warm); Recent.AddFirst(warm); _hits++;
+                return warm.Value.Details;
+            }
+        }
         // File metadata can be slow on removable/network drives; never read it on the UI thread.
         var stamp = await Task.Run(() => Stamp(fullPath), token).ConfigureAwait(false);
         token.ThrowIfCancellationRequested();

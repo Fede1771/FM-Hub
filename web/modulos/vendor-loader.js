@@ -1,4 +1,22 @@
 const pending = new Map();
+const pendingCss = new Map();
+
+/** Load a local static stylesheet once and cache its readiness promise. */
+export function loadStylesheet(href) {
+  if (pendingCss.has(href)) return pendingCss.get(href);
+  const existing = document.querySelector(`link[rel="stylesheet"][href="${href}"]`);
+  if (existing) return Promise.resolve();
+  const promise = new Promise((resolve, reject) => {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = href;
+    link.onload = () => resolve();
+    link.onerror = () => { pendingCss.delete(href); link.remove(); reject(new Error(`No se pudo cargar ${href}.`)); };
+    document.head.append(link);
+  });
+  pendingCss.set(href, promise);
+  return promise;
+}
 
 /** Load a local static script once and cache its readiness promise. */
 export function loadScript(src) {

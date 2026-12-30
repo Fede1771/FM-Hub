@@ -99,21 +99,27 @@ public static class InstalledFaces
         try
         {
             var mappings = new List<MappingRecord>(selected.Count);
+            var facePreset = Presets.ByKey("face");
             for (var i = 0; i < selected.Count; i++)
             {
                 token.ThrowIfCancellationRequested();
                 var image = selected[i];
                 if (missingOnly && File.Exists(Path.Combine(result.InstalledRoot, image.ExpectedName)))
                     throw new IOException("La carpeta de caras instaladas cambió. Compará otra vez antes de exportar.");
-                if (!File.Exists(image.SourcePath))
-                    throw new FileNotFoundException("Una imagen del pack ya no existe. Compará otra vez.", image.SourcePath);
                 var destination = Path.Combine(stage, image.ExpectedName);
-                if (Path.GetExtension(image.SourcePath).Equals(".png", StringComparison.OrdinalIgnoreCase))
-                    File.Copy(image.SourcePath, destination);
-                else
-                    ConvertToPng(image.SourcePath, destination);
+                try
+                {
+                    if (Path.GetExtension(image.SourcePath).Equals(".png", StringComparison.OrdinalIgnoreCase))
+                        File.Copy(image.SourcePath, destination);
+                    else
+                        ConvertToPng(image.SourcePath, destination);
+                }
+                catch (FileNotFoundException)
+                {
+                    throw new FileNotFoundException("Una imagen del pack ya no existe. Compará otra vez.", image.SourcePath);
+                }
                 mappings.Add(new MappingRecord(Path.GetFileNameWithoutExtension(destination),
-                    Presets.ByKey("face").Target(image.Id), null, true, true));
+                    facePreset.Target(image.Id), null, true, true));
                 if ((i + 1) % 250 == 0 || i + 1 == selected.Count)
                     progress?.Report(new("Preparando caras", i + 1, selected.Count));
             }

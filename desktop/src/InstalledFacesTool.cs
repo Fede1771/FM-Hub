@@ -198,7 +198,10 @@ public partial class MainWindow
         };
         cancel.Click += (_, _) => operation?.Cancel();
         show.SelectionChanged += (_, _) => { page = 0; RefreshPage(); };
-        search.TextChanged += (_, _) => { page = 0; RefreshPage(); };
+        var searchDebounce = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(180) };
+        searchDebounce.Tick += (_, _) => { searchDebounce.Stop(); page = 0; RefreshPage(); };
+        search.TextChanged += (_, _) => { searchDebounce.Stop(); searchDebounce.Start(); };
+        window.Closed += (_, _) => searchDebounce.Stop();
         scope.SelectionChanged += (_, _) => RefreshExport();
         previous.Click += (_, _) => { page--; RefreshPage(); };
         next.Click += (_, _) => { page++; RefreshPage(); };
