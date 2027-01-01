@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/Fede1771/FM-Hub/actions/workflows/ci.yml"><img src="https://github.com/Fede1771/FM-Hub/actions/workflows/ci.yml/badge.svg" alt="Verify and package FM Hub"></a>
-  <a href="https://github.com/Fede1771/FM-Hub/releases/latest"><img src="https://img.shields.io/badge/versi%C3%B3n-1.8.8-blue" alt="Versión 1.8.8"></a>
+  <a href="https://github.com/Fede1771/FM-Hub/releases/latest"><img src="https://img.shields.io/badge/versi%C3%B3n-1.8.9-blue" alt="Versión 1.8.9"></a>
   <img src="https://img.shields.io/badge/plataforma-Windows%20x64-0078D6" alt="Windows x64">
   <img src="https://img.shields.io/badge/stack-Python%20%2B%20.NET%2010%20%2B%20WebView2-2ea44f" alt="Python, .NET 10 y WebView2">
 </p>
@@ -54,6 +54,7 @@ Al abrir el Analizador, FM Hub indica si está restaurando la última partida. L
 ### Funcionalidades y atajos clave
 
 - **Ojeo y similares:** comparación por *Nivel de atributos* o *Perfil relativo / estilo* (mínimo 80 % comparable, separando arqueros y campo), vistas guardadas y exportación CSV.
+- **Interfaz web (WebView2):** diálogos con `overscroll-behavior: contain` y sin blur a pantalla completa sobre gráficos/canchas, tokens de movimiento unificados (`--motion-fast/base` y `--ease-out`), `content-visibility: auto` en tarjetas de sobrepoblación y pausa automática de animaciones de la pizarra táctica cuando la pestaña pasa a segundo plano.
 - **Cuerpo técnico:** evaluación para 17 funciones desde CSV (hasta 500 empleados) o captura en vivo con pesos personalizables (0–10).
 - **Config FM:** caché de miniaturas limitada a `32 MiB`, respaldo automático de `config.xml`, conversión automática `.webp → .png` y atajos **Ctrl+O** (carpeta), **Ctrl+F** (buscar), **F2** (editar ID), **Ctrl+S** (guardar `config.xml`).
 - **Comparar caras instaladas:** en Config FM → Herramientas → **Comparar caras instaladas…**, elegí el pack y la carpeta `faces` del juego. La comparación usa los IDs de nombres `ID.png` o `face_ID.png`, sin comparar las fotos visualmente. Podés guardar la lista de faltantes o preparar, en una carpeta nueva, solo las faltantes o todo el pack con nombres `face_ID.png` y su `config.xml`. Los PNG se copian sin cambios; los JPG/WEBP se intentan codificar como PNG sin cambiar el tamaño ni recortar. Los originales y la carpeta instalada no se modifican.
@@ -77,8 +78,10 @@ FM Hub/
 ├── scripts/              Dependencias bloqueadas (requirements-lock-windows.txt) y lanzadores
 ├── tests/                Pruebas Python (unittest), frontend (node --test) y UI (Playwright)
 ├── tools/                Empaquetado PyInstaller + WiX MSI, smoke tests y verify_suite.ps1
+├── .agents/skills/       Skills web locales (fixing-motion-performance, emil-design-eng, web-design-guidelines)
 ├── .impeccable/          Configuración del detector determinista UI
 ├── .unslop-anything/     Contexto de revisión visual y bitácora de visitas
+├── AGENTS.md             Instrucciones para web/ y referencias a skills locales
 └── review-quality.ps1    Revisión visual (desktop/mobile) + Impeccable sobre web/
 ```
 
@@ -107,7 +110,7 @@ node tests/browser.test.mjs
 
 # 4. Compilar instalador MSI en dist/FMHub-Setup.msi
 wix extension add WixToolset.UI.wixext/4.0.6
-.\.venv\Scripts\python.exe -B tools/build_installer.py --version 1.8.8
+.\.venv\Scripts\python.exe -B tools/build_installer.py --version 1.8.9
 .\tools\verify_suite.ps1
 ```
 
@@ -118,6 +121,7 @@ wix extension add WixToolset.UI.wixext/4.0.6
 | **Python 3.12 + PyInstaller** | Motor analítico, servidor HTTP local y empaquetado | PSF / GPL-2.0 |
 | **.NET 10 + WebView2** | Host de escritorio WPF y módulo Config FM | MIT / Microsoft WebView2 |
 | **Tabulator & ECharts** | Grillas filtrables y gráficos de rendimiento/mercado | MIT / Apache-2.0 |
+| **Konva, Ola & gifenc** | Pizarra táctica interactiva, interpolación fluida y exportación GIF | MIT |
 | **Fluent UI System Icons** | Iconografía SVG unificada en web y XAML | MIT |
 | **YuNet / U2NetP (ONNX)** | Detección facial y recorte de fondo local en retratos | MIT / Apache-2.0 |
 | **Playwright, Impeccable, unslop-anything** | Pruebas E2E, sonda DOM y auditoría determinista | Apache-2.0 / MIT |
@@ -137,7 +141,7 @@ wix extension add WixToolset.UI.wixext/4.0.6
 ## Información adicional
 ---
 
-- [Notas de 1.8.8](docs/releases/1.8.8.md) · [Notas de 1.8.7](docs/releases/1.8.7.md) · [Arquitectura](docs/arquitectura.md) · [Documentación original Config FM](desktop/README-CONFIG-ORIGINAL.md)
+- [Notas de 1.8.9](docs/releases/1.8.9.md) · [Notas de 1.8.8](docs/releases/1.8.8.md) · [Notas de 1.8.7](docs/releases/1.8.7.md) · [Arquitectura](docs/arquitectura.md) · [Documentación original Config FM](desktop/README-CONFIG-ORIGINAL.md)
 - [Sistema de diseño (`DESIGN.md`)](DESIGN.md) · [Producto (`PRODUCT.md`)](PRODUCT.md)
 
 ## Licencia

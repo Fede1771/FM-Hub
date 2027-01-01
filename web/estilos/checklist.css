@@ -14,7 +14,7 @@
   font-weight: 600;
   padding: 4px 10px;
   border-radius: 999px;
-  transition: background-color .2s ease, border-color .2s ease, color .2s ease;
+  transition: background-color var(--motion-base) var(--ease-out), border-color var(--motion-base) var(--ease-out), color var(--motion-base) var(--ease-out);
 }
 
 .checklist-status-pill.status-pending {

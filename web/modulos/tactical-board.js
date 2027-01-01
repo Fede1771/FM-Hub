@@ -88,6 +88,12 @@ function parsePercent(val) {
 
 let activePhaseAnim = null;
 
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) cancelActivePhaseAnimation();
+  });
+}
+
 function cancelActivePhaseAnimation() {
   if (!activePhaseAnim) return;
   if (typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
@@ -105,6 +111,7 @@ function cancelActivePhaseAnimation() {
 
 export function capturePitchCoords(root) {
   const coords = new Map();
+  if (typeof window !== 'undefined' && !window.Ola) loadScript('/vendor/ola.min.js').catch(() => {});
   if (!root || typeof root.querySelectorAll !== 'function') return coords;
   root.querySelectorAll('.pitch .pitch-player').forEach(el => {
     const key = tokenKey(el);

@@ -89,11 +89,13 @@
   border-radius: 8px;
   padding: 12px;
   cursor: pointer;
-  transition: background-color .15s ease, border-color .15s ease, opacity .15s ease;
+  transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), opacity var(--motion-fast) var(--ease-out);
 }
-.companion-check-item:hover {
-  background: #142535;
-  border-color: #2a4c66;
+@media (hover: hover) {
+  .companion-check-item:hover {
+    background: #142535;
+    border-color: #2a4c66;
+  }
 }
 .companion-check-item.checked {
   background: #0f2420;

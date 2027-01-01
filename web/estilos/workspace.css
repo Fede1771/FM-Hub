@@ -18,9 +18,11 @@
   background: #12232d;
   border: 1px solid var(--line);
   border-radius: 12px;
-  transition: border-color .15s ease;
+  transition: border-color var(--motion-fast) var(--ease-out);
 }
-.exec-card:hover { border-color: #5e897d; box-shadow: none; }
+@media (hover: hover) {
+  .exec-card:hover { border-color: #5e897d; box-shadow: none; }
+}
 .exec-card-match { background: #163132; border-color: #487c6d; }
 .exec-card-contracts, .exec-card-scouting, .exec-card-academy { border-top-width: 1px; }
 .exec-card-header { padding: 18px 20px 10px; border: 0; }

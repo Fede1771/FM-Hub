@@ -289,12 +289,14 @@
   font-size: .82rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+  transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
 }
-.formation-pill:hover {
-  background: #25445c;
-  border-color: var(--accent);
-  color: #fff;
+@media (hover: hover) {
+  .formation-pill:hover {
+    background: #25445c;
+    border-color: var(--accent);
+    color: #fff;
+  }
 }
 .formation-pill.active {
   background: var(--accent);
@@ -429,11 +431,13 @@
   border-radius: 7px;
   padding: 10px 14px;
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out);
 }
-.checklist-item:hover {
-  background: #1b354a;
-  border-color: #3b668a;
+@media (hover: hover) {
+  .checklist-item:hover {
+    background: #1b354a;
+    border-color: #3b668a;
+  }
 }
 .checklist-item input[type="checkbox"] {
   width: 18px;
